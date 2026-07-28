@@ -31,7 +31,7 @@ jobs:
         with:
           scope: resourcegroup
           resourceGroupName: ${{ secrets.AZURE_RESOURCE_GROUP }}
-          template: Iac/main.bicep
+          template: IaC/main.bicep
           parameters: steamApiKey=${{ secrets.STEAM_API_KEY }}
 
   build:
