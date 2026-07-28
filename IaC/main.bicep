@@ -14,11 +14,13 @@ param appName string = 'Arsenal'
 @description('App Service Plan SKU (e.g. F1 is the free plan).')
 param skuName string = 'F1'
 
+@description('Name of the existing App Service Plan to converge on.')
+param appServicePlanName string = 'ASP-Arsenal-81f3'
+
 @description('Steam Web API key, injected as an app setting. Marked @secure so it never appears in deployment logs or the Azure activity log.')
 @secure()
 param steamApiKey string
 
-var appServicePlanName = '${appName}-plan'
 var webAppName = appName
 
 resource appServicePlan 'Microsoft.Web/serverfarms@2023-12-01' = {
