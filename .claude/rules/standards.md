@@ -27,3 +27,4 @@ Full-stack website, hosts multiple tools. Built with Next.js (App Router) and Ta
 
 ## Nextjs Standards
 - Don't use 'use server' and 'use client' in the same file. Declare server functions or client only components in separate files and import them to interact.
+- This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.

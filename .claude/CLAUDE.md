@@ -20,7 +20,7 @@ Requires `STEAM_API_KEY` in `.env.local` for the Steam Intersect tool to work lo
 
 Next.js App Router, TypeScript, Tailwind CSS v4 (`@tailwindcss/postcss`, no `tailwind.config`). All app code lives under `src/`; path alias `@/*` resolves to the project root.
 
-This is a multi-tool site (see `artifacts/standards.md` for the full rules), currently hosting one tool, Steam Intersect. Key rules from that doc that shape how code is organized:
+This is a multi-tool site (see `.claude/rules/standards.md` for the full rules), currently hosting one tool, Steam Intersect. Key rules from that doc that shape how code is organized:
 
 - **Tools are independent**: each tool lives under `src/app/<tool>/` and must not reference another tool. Code shared across tools goes in `src/app/_lib/` or `src/app/_components/` (App Router private folders — the underscore prefix excludes them from routing).
 - **Tool-local logic and components** live in the tool's own `_lib/` and `_components/` private folders, e.g. `src/app/steam-intersect/_lib/`, `src/app/steam-intersect/_components/`.
@@ -48,7 +48,7 @@ When adding a new tool, mirror this shape: `src/app/<tool>/_lib/` for pure logic
 ## Testing
 
 - Vitest only; tests live in dot-named sibling directories mirroring the source tree, not colocated — e.g. `src/app.tests/steam-intersect/_lib/getCommonGames.test.ts` tests `src/app/steam-intersect/_lib/getCommonGames.ts`. `vitest.config.ts` includes `src/**/*.tests/**/*.test.ts`.
-- Per `artifacts/standards.md`, only backend/logic code is unit tested (`_lib/`); UI is verified via build/lint/manual checking, not component tests.
+- Per `.claude/rules/standards.md`, only backend/logic code is unit tested (`_lib/`); UI is verified via build/lint/manual checking, not component tests.
 
 ## Planning artifacts
 
