@@ -15,6 +15,7 @@ Full-stack website, hosts multiple tools. Built with Next.js (App Router) and Ta
 
 - **Clean Architecture**: Dependencies point inward only, toward Domain layer. Business logic, orchestration, infrastructure stay separated.
 - **Services**: Group logic into services to decouple parts of app.
+- **Prefer Deep Modules**: Avoid shallow modules that are just a few lines of code. Deep modules with clear responsibilities are easier to maintain and test.
 
 ## TS Standards
 - Follow standard TypeScript best practices. (Placeholder — replace with specific rules once defined.)
