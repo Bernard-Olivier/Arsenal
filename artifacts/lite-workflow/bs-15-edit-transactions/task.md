@@ -4,15 +4,16 @@
 * **Dependencies**: bs-10
 
 ## Requirements
-1. The user can edit a transaction's date, description, category, money in, money out and fee.
+1. The user can edit a transaction's description, category, money in, money out and fee.
 2. For category, the user can pick one already in the statement or type a new one.
-3. Invalid values, such as a blank date or a non-numeric amount, show an error and aren't saved.
+3. Invalid values, such as a blank description or a non-numeric amount, show an error and aren't saved.
 4. The user can delete a transaction, with an undo straight afterwards.
 5. Edited transactions are marked, and each can be reset to its original values.
 6. Totals, category totals and salary periods update immediately after an edit, delete, undo or reset.
 7. Edits and deletions change only the data in memory, never the CSV file. They are lost on refresh.
 
 ## Out of Scope
+* Editing a transaction's date.
 * Adding new transactions.
 * Bulk editing.
 * Exporting the edited statement.
