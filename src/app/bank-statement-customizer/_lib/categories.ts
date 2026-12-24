@@ -6,9 +6,10 @@ export const SALARY_CATEGORY = "Salary";
 /** Category that starts excluded from the totals. */
 export const TRANSFER_CATEGORY = "Transfer";
 
-/** The transaction's exact category, or blank text when it holds only spaces. */
+/** The transaction's exact category, but without outer spaces when it is blank or `Transfer`. */
 export function getCategory(transaction: Transaction): string {
-  return transaction.category.trim() === "" ? "" : transaction.category;
+  const trimmed = transaction.category.trim();
+  return trimmed === "" || trimmed === TRANSFER_CATEGORY ? trimmed : transaction.category;
 }
 
 /** Text to show for a category returned by `getCategory`. */

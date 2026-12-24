@@ -8,6 +8,7 @@ describe("parseBudgetAmount", () => {
   it.each([
     ["1500", 150000],
     [" 8.29 ", 829],
+    ["1500,50", 150050],
     ["0", 0],
     ["-0", 0],
     ["", "blank-amount"],
@@ -17,6 +18,8 @@ describe("parseBudgetAmount", () => {
     ["1 500", "invalid-amount"],
     ["R1500", "invalid-amount"],
     ["1.234", "invalid-amount"],
+    ["1,500", "invalid-amount"],
+    ["1,500.50", "invalid-amount"],
   ])("reads %j as %j", (text, expected) => {
     expect(parseBudgetAmount(text)).toBe(expected);
   });

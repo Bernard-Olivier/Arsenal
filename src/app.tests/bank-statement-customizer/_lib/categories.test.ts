@@ -30,6 +30,7 @@ describe("getCategory", () => {
     [" Groceries ", " Groceries "],
     ["", ""],
     ["   ", ""],
+    [" Transfer ", "Transfer"],
   ])("reads %j as %j", (category, expected) => {
     expect(getCategory(spend(category))).toBe(expected);
   });
@@ -156,6 +157,10 @@ describe("filterTransactions", () => {
 });
 
 describe("getIncludedTransactions", () => {
+  it("excludes `Transfer` with outer spaces", () => {
+    expect(getIncludedTransactions([spend("Transfer ")], ["Transfer"])).toEqual([]);
+  });
+
   const transactions = [spend("Fun"), spend(" "), spend("Transfer"), spend("transfer"), spend("")];
 
   it.each([

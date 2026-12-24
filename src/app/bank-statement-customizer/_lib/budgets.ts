@@ -2,11 +2,11 @@ import { parseCents } from "./parseStatement";
 import type { BudgetComparison, BudgetError } from "./types";
 
 /**
- * Reads a budget amount typed by the user, e.g. `1500` or `1500.50`.
+ * Reads a budget amount typed by the user, e.g. `1500`, `1500.50` or `1500,50`.
  * @returns The amount in cents, or why it can't be used.
  */
 export function parseBudgetAmount(text: string): number | BudgetError {
-  const amount = parseCents(text);
+  const amount = parseCents(text.replace(",", "."));
   if (amount === null) return "blank-amount";
   if (amount === undefined) return "invalid-amount";
   return amount < 0 ? "negative-amount" : amount;

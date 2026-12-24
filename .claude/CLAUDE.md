@@ -29,8 +29,6 @@ This is a multi-tool site (see `.claude/rules/standards.md` for the full rules),
 - **Zustand for client state**, one store per tool, colocated with it (e.g. `src/app/steam-intersect/store.ts`), combining state and actions in a single `create()` call.
 - **JSDoc on every function and every type/interface/class member.**
 
-There is also a legacy Pages Router route, `src/pages/api/test.ts`, coexisting with the App Router — a connectivity-check endpoint for external apps, not part of any tool.
-
 ### Steam Intersect tool (`src/app/steam-intersect/`, `src/app/_lib/steam/`)
 
 Layering, from the API outward:
