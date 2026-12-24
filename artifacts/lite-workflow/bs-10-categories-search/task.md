@@ -1,5 +1,5 @@
 # bs-10 - Categories Search
-* **Status**: Not started
+* **Status**: Done
 * **Description**: See where the money went per category, and find transactions.
 * **Dependencies**: bs-05
 

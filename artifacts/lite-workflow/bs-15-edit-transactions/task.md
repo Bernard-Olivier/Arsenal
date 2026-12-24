@@ -1,5 +1,5 @@
 # bs-15 - Edit Transactions
-* **Status**: Not started
+* **Status**: Done
 * **Description**: Correct or remove transactions from the uploaded statement.
 * **Dependencies**: bs-10
 

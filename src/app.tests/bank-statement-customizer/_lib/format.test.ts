@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatCents,
   formatDate,
+  formatPlainCents,
   formatTransactionDate,
 } from "@/src/app/bank-statement-customizer/_lib/format";
 
@@ -40,5 +41,15 @@ describe("formatCents", () => {
 
   it("leaves a blank amount blank", () => {
     expect(formatCents(null)).toBe("");
+  });
+});
+
+describe("formatPlainCents", () => {
+  it.each([
+    [-123456789, "-1234567.89"],
+    [0, "0.00"],
+    [null, ""],
+  ])("formats %s cents", (cents, expected) => {
+    expect(formatPlainCents(cents)).toBe(expected);
   });
 });

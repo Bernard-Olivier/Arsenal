@@ -1,5 +1,5 @@
 # bs-15 - Edit Transactions
-**Base commit**:
+**Base commit**: 90fe981262a640561b0247b3de9edc1b91699d26
 
 ## Plan
 Build bs-10 first; this plan extends the files it adds. Each `Transaction` gets an `id`, its position in the sorted upload. The store keeps `uploadedTransactions` unchanged beside the current `transactions`. The uploaded copy gives the statement's date range, the "Edited" label and Reset. Editing, resetting and deleting replace `transactions`, and totals, category totals and periods are already worked out from it on each render. Validation and edits live in a new pure module, `editTransaction.ts`, and one shared dialog serves both the table and the phone cards.
@@ -42,9 +42,9 @@ Line numbers are from before bs-10 is built.
   * `selectedPeriodStart` is set to the latest period's start at upload, and is null only without a statement. The view shows the period containing that date. Edits, resets, deletes and undo never change it, so undoing a change also brings back its period.
   * Amounts are signed, in the file's format. `1 234.56` and `R250` are rejected. Money in can't be negative, and money out and the fee can't be positive. Zero and blank are allowed.
   * An amount whose value the user didn't change is always accepted, because a file can hold a refunded fee.
-  * A blank description is an error, unless it was already blank. A blank category is allowed.
+  * A blank description is an error, unless it was already blank. Picking "Uncategorised" is allowed, but a blank new category is an error.
   * Category is a dropdown of every category in the current `transactions`, plus "Uncategorised" and "New category", which shows a text box.
-  * A new category that matches an existing one apart from capitals or outer spaces uses the existing name. Otherwise it is saved without the outer spaces. A category the user didn't change keeps its exact text.
+  * A new category that matches an existing one apart from capitals or outer spaces uses the existing name. `Salary` and `Transfer` always match this way, even when no transaction has them. Otherwise it is saved without the outer spaces. A category the user didn't change keeps its exact text.
   * `moneyOut` already includes the fee, so changing only the fee doesn't change Net. The form says so beside the field.
   * Saving without changes closes the dialog and keeps Undo available.
   * Search and category filters stay on after a change, so a recategorised transaction can drop out of the filtered list.
@@ -54,7 +54,7 @@ Line numbers are from before bs-10 is built.
 * **Tests** - in `src/app.tests/bank-statement-customizer/_lib/`. `editTransaction.test.ts` is new. `periods.test.ts` is updated for the range, `parseStatement.test.ts` for the `id`, and `categories.test.ts` for `getCategories`. Any test that builds a `Transaction` needs an `id`. `format.test.ts`, `excludedCategories.test.ts` and the other suites are re-run for regression.
 
 ## 1. **Keep the shown period steady when transactions change**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add `StatementRange`, `getStatementRange` and `getPeriodContaining`.
     - Pass the range to `getSalaryPeriods` and `getDatesError`.
@@ -66,7 +66,7 @@ Line numbers are from before bs-10 is built.
     - Previous, Next and own dates, including their errors, behave as before.
 
 ## 2. **Edit a transaction**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add `id` to `Transaction`, set it in `parseStatement`, and use it as the list's key.
     - Add `getTransactionValues`, `applyEdit`, `getCategories` and `getEditErrorMessage`.
@@ -82,7 +82,7 @@ Line numbers are from before bs-10 is built.
     - Moving a bonus out of `Salary` while viewing its period shows the merged period.
 
 ## 3. **Mark and reset edited transactions**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add `isEdited`, and an "Edited" label in the table and cards.
     - Add "Reset to original" to the dialog, only for edited transactions. It applies immediately and closes the dialog.
@@ -93,7 +93,7 @@ Line numbers are from before bs-10 is built.
     - Editing a transaction back to its original values also removes the label.
 
 ## 4. **Delete with undo**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add `restoreTransaction`.
     - Add `deletedTransaction` to the store, with the delete, undo and dismiss actions. Clear it on the next edit or reset, and on upload and `clear`.
@@ -108,3 +108,9 @@ Line numbers are from before bs-10 is built.
     - After a refresh, uploading the same file shows the original data.
 
 ## Review
+Sub-agent review: three low-severity findings.
+* **Fixed** - an unusual uploaded value, such as a refunded fee or a spaces-only category, couldn't be entered again after it was changed. `applyEdit` now also takes the uploaded transaction and always accepts its values.
+* **Fixed after the human review** - typing `salary` or `transfer` when no transaction has that category saved it as typed, so it didn't start a period or wasn't excluded.
+* **Fixed after the human review** - "New category" left blank saved as "Uncategorised". It is now an error.
+
+Not in the plan: `parseCents` also rejects amounts too large to hold exactly, in uploads too.

@@ -1,5 +1,5 @@
 # bs-20 - Category Budgets
-**Base commit**:
+**Base commit**: 90fe981262a640561b0247b3de9edc1b91699d26
 
 ## Plan
 Build bs-10 first; this plan extends the files it adds. The store holds the budgets as a list of category name and amount in cents. Spent and remaining are worked out on each render, never stored, so a change of period or an edit from bs-15 updates them. Budgets show in bs-10's category list, which now lists every category in the statement. bs-10's `excludedCategories.ts` becomes `savedData.ts`, the only code that uses browser storage, so one function can clear everything saved.
@@ -48,7 +48,7 @@ Line numbers are from before bs-10 is built.
 * **Tests** - in `src/app.tests/bank-statement-customizer/_lib/`. `budgets.test.ts` is new. `excludedCategories.test.ts` is renamed to `savedData.test.ts` and extended. `categories.test.ts` is updated. The other suites are re-run for regression.
 
 ## 1. **List every category in the statement**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add the `categories` parameter to `getCategoryTotals`.
     - Pass it every category in the statement, so those without transactions in the period show 0.00 and a count of 0.
@@ -59,7 +59,7 @@ Line numbers are from before bs-10 is built.
     - Selecting a category without transactions shows the no-matches message.
 
 ## 2. **Set, change and remove budgets**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Rename `excludedCategories.ts` and its test to `savedData`, and add `loadBudgets` and `saveBudgets`.
     - Add the `Budget` and `BudgetError` types, `parseBudgetAmount` and `getBudgetErrorMessage`. Export `parseCents`.
@@ -76,7 +76,7 @@ Line numbers are from before bs-10 is built.
     - Browser storage holds only category names and budget amounts.
 
 ## 3. **Compare spending with budgets**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add `BudgetComparison` and `compareWithBudget`.
     - Show spent and remaining in each budgeted row, or "Over by" and the amount when over budget.
@@ -88,7 +88,7 @@ Line numbers are from before bs-10 is built.
     - Rows stay readable on a phone, with long category names and large amounts.
 
 ## 4. **Clear everything saved in the browser**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add `clearSavedData`, and a store action that calls it and resets the budgets and excluded categories to their defaults.
     - Add `ClearSavedData` at the bottom of the page, always visible, with a line saying what is saved. The button is replaced by a question with Clear and Cancel, then a message, announced to screen readers, that the data was cleared.
@@ -99,3 +99,10 @@ Line numbers are from before bs-10 is built.
     - Nothing the tool saved is left in browser storage, and nothing returns after a refresh.
 
 ## Review
+Sub-agent review: four low-severity findings.
+* **Fixed** - the edit dialog from bs-15 didn't offer or match a category that only has a budget. `getCategories` now also takes the budgets.
+* **Fixed** - "Saved data cleared." stayed after the user saved something new. It now goes away when the user moves on.
+* **Rejected** - removing a budget whose category isn't in the statement removes its row, so its button can't get focus back. There is no row left to return to.
+* **Rejected** - a budget editor that is open during "Clear saved data" keeps its text. It is unsaved text the user can see, and nothing is stored without Save.
+
+Not in the plan: `formatPlainCents` moved from `editTransaction.ts` to `format.ts`, because the budget box also uses it.

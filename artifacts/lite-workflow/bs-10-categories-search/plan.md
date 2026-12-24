@@ -1,5 +1,5 @@
 # bs-10 - Categories Search
-**Base commit**:
+**Base commit**: 90fe981262a640561b0247b3de9edc1b91699d26
 
 ## Plan
 Work out category totals, filtering and exclusions in a new pure module, `categories.ts`. The store holds only what the user chose: the selected category, the search text and the excluded categories. Everything else is worked out from `transactions` on each render, never stored, so edits in bs-15 will update it. The excluded category names are saved in the browser by their own small module. `StatementView` shows the period controls, the totals, the categories, the filters, then the list.
@@ -41,7 +41,7 @@ Work out category totals, filtering and exclusions in a new pure module, `catego
 * **Tests** - `categories.test.ts` and `excludedCategories.test.ts` are new, in `src/app.tests/bank-statement-customizer/_lib/`. `periods.test.ts`, `format.test.ts`, `parseStatement.test.ts` and the other suites are re-run for regression.
 
 ## 1. **Show category totals**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add the `CategoryTotal` type, `getCategory`, `getCategoryName` and `getCategoryTotals`.
     - Add a collapsible "Categories" section, open at first, between the totals and the list, with each category's net amount and transaction count.
@@ -54,7 +54,7 @@ Work out category totals, filtering and exclusions in a new pure module, `catego
     - The section collapses and opens, and long names wrap without breaking the layout.
 
 ## 2. **Filter by category and search**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add `filterTransactions`. Search matches any part of the description, ignoring case and spaces around the search text.
     - Add the selected category and search text to the store. Reset both on upload, clear, and a change of period or own dates.
@@ -68,7 +68,7 @@ Work out category totals, filtering and exclusions in a new pure module, `catego
     - The no-matches message shows, and its button brings back the full list.
 
 ## 3. **Exclude categories from totals**
-  - **Status**: Not started
+  - **Status**: Done
   - **TODO**:
     - Add `excludedCategories.ts` and `getIncludedTransactions`.
     - Add the excluded categories to the store, saved only when the user excludes or includes one.
@@ -84,3 +84,7 @@ Work out category totals, filtering and exclusions in a new pure module, `catego
     - Excluded categories stay in position, and their transactions can still be filtered and searched.
 
 ## Review
+Sub-agent review: three low-severity findings.
+* **Fixed** - search missed descriptions with repeated spaces, which the page shows as one.
+* **Fixed** - dimming was applied on top of already muted text, so it was too faint and differed between the table and cards.
+* **Rejected** - a collapsed Categories section opens again after invalid or empty dates. The plan only asks for it to be open at first, and it is one click to collapse.

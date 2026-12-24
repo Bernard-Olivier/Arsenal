@@ -36,7 +36,7 @@ export function parseStatement(text: string): StatementResult {
   });
   const malformedRows = new Set(errors.map(error => error.row));
 
-  const transactions: Transaction[] = [];
+  const transactions: Omit<Transaction, "id">[] = [];
   let line = 1;
   for (const [index, row] of rows.entries()) {
     const isMalformed = malformedRows.has(index);
@@ -51,7 +51,8 @@ export function parseStatement(text: string): StatementResult {
   }
 
   if (transactions.length === 0) return { ok: false, error: { code: "no-transactions" } };
-  return { ok: true, transactions: transactions.sort(compareNewestFirst) };
+  const sorted = transactions.sort(compareNewestFirst);
+  return { ok: true, transactions: sorted.map((transaction, id) => ({ id, ...transaction })) };
 }
 
 /** True when the first row, split by `separator`, is exactly the Capitec columns. */
@@ -64,8 +65,8 @@ function hasCapitecHeader(text: string, separator: string): boolean {
   );
 }
 
-/** Converts one row to a `Transaction`, or null when any value in it is invalid. */
-function parseRow(row: string[]): Transaction | null {
+/** Converts one row to a `Transaction` without its `id`, or null when any value in it is invalid. */
+function parseRow(row: string[]): Omit<Transaction, "id"> | null {
   if (row.length !== COLUMNS.length) return null;
   const [nr, , , date, description, , , category, moneyIn, moneyOut, fee] = row;
 
@@ -103,18 +104,22 @@ function parseTransactionDate(text: string): string | null {
 
 /**
  * Converts `-1234.56` to `-123456`. Currency symbols and thousands separators aren't accepted.
- * @returns Null when blank, undefined when invalid.
+ * @returns Null when blank, undefined when invalid or too large to hold exactly.
  */
-function parseCents(text: string): number | null | undefined {
+export function parseCents(text: string): number | null | undefined {
   const trimmed = text.trim();
   if (trimmed === "") return null;
   if (!/^-?\d+(\.\d{1,2})?$/.test(trimmed)) return undefined;
   // `+ 0` turns -0 into 0.
-  return Math.round(Number(trimmed) * 100) + 0;
+  const cents = Math.round(Number(trimmed) * 100) + 0;
+  return Number.isSafeInteger(cents) ? cents : undefined;
 }
 
 /** Sorts by newest `transactionDate`, then highest `nr`. */
-function compareNewestFirst(a: Transaction, b: Transaction): number {
+function compareNewestFirst(
+  a: Omit<Transaction, "id">,
+  b: Omit<Transaction, "id">
+): number {
   if (a.transactionDate === b.transactionDate) return b.nr - a.nr;
   return a.transactionDate < b.transactionDate ? 1 : -1;
 }

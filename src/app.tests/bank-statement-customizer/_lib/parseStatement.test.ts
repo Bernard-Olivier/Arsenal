@@ -45,6 +45,7 @@ function parseValid(text: string) {
 }
 
 const EXPECTED = {
+  id: 0,
   nr: 1,
   transactionDate: "2025-07-01T13:24",
   description: "Test Shop",
@@ -107,6 +108,7 @@ describe("parseStatement", () => {
       row({ Nr: "2", "Transaction Date": "2025-07-03 0:05" }),
     ].join("\n");
     expect(parseValid(text).map(transaction => transaction.nr)).toEqual([2, 10, 9, 1]);
+    expect(parseValid(text).map(transaction => transaction.id)).toEqual([0, 1, 2, 3]);
   });
 
   it.each([
@@ -139,6 +141,7 @@ describe("parseStatement", () => {
     ["a currency symbol", row({ "Money In": "R10.00" })],
     ["a thousands separator", row({ "Money In": '"1,234.56"' })],
     ["a decimal comma", row({ "Money In": '"10,50"' })],
+    ["an amount too large to hold exactly", row({ "Money In": "99999999999999999" })],
     ["an unclosed quote", row({ Balance: '"5000.00' })],
   ])("rejects a row with %s by line number", (_name, badRow) => {
     expect(parseStatement([HEADER, row(), badRow, row()].join("\n"))).toEqual({

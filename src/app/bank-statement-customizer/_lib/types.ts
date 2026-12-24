@@ -1,5 +1,7 @@
 /** One transaction from a Capitec statement. Amounts are in cents, null when blank, signed as in the file. */
 export type Transaction = {
+  /** Position in the uploaded statement, newest first, counted from 0. */
+  id: number;
   /** Row number from the `Nr` column. */
   nr: number;
   /** Local date and time as sortable text, e.g. `2025-07-01T01:24`. */
@@ -44,6 +46,14 @@ export type StatementResult =
       error: StatementError;
     };
 
+/** The dates an uploaded statement covers, as text like `2025-06-26`, both inclusive. */
+export type StatementRange = {
+  /** First date. */
+  start: string;
+  /** Last date. */
+  end: string;
+};
+
 /** A range of dates to view. Dates are text like `2025-06-26`, both inclusive. */
 export type Period = {
   /** First date. */
@@ -78,4 +88,75 @@ export type PeriodTotals = {
   fees: number;
   /** `moneyIn` plus `moneyOut`. */
   net: number;
+};
+
+/** Text in the form that edits a transaction. */
+export type TransactionValues = {
+  /** Description. */
+  description: string;
+  /** Picked category, blank when uncategorised. */
+  category: string;
+  /** Name typed for a new category, used instead of `category`. Null when one is picked. */
+  newCategory: string | null;
+  /** Money in, e.g. `1234.56`. May be blank. */
+  moneyIn: string;
+  /** Money out, e.g. `-1234.56`. May be blank. */
+  moneyOut: string;
+  /** Fee, e.g. `-1.50`. May be blank. */
+  fee: string;
+};
+
+/** Why a value in the form can't be saved. */
+export type EditError =
+  | "blank-description"
+  | "blank-category"
+  | "invalid-amount"
+  | "must-not-be-negative"
+  | "must-not-be-positive";
+
+/** What is wrong with each field of the form. Fields without an error are left out. */
+export type EditErrors = Partial<Record<keyof TransactionValues, EditError>>;
+
+/** Outcome of editing a transaction. */
+export type EditResult =
+  | {
+      /** All values are valid. */
+      ok: true;
+      /** The edited transaction. */
+      transaction: Transaction;
+    }
+  | {
+      /** At least one value is invalid. */
+      ok: false;
+      /** Reason per field. */
+      errors: EditErrors;
+    };
+
+/** Total for one category. */
+export type CategoryTotal = {
+  /** Category as returned by `getCategory`, blank when uncategorised. */
+  category: string;
+  /** Money in plus money out, in cents, signed as in the file. */
+  net: number;
+  /** Number of transactions. */
+  count: number;
+};
+
+/** The user's budget for one category. */
+export type Budget = {
+  /** Category as returned by `getCategory`, blank when uncategorised. */
+  category: string;
+  /** Planned spending in cents, zero or more. */
+  amount: number;
+};
+
+/** Why a budget amount can't be used. */
+export type BudgetError = "blank-amount" | "invalid-amount" | "negative-amount";
+
+/** Spending in one category compared with its budget, in cents. */
+export type BudgetComparison = {
+  /** Money out less refunds, zero or more. */
+  spent: number;
+  /** Budget less `spent`, negative when over budget. */
+  remaining: number;
 };

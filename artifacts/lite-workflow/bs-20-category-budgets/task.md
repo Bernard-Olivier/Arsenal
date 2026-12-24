@@ -1,5 +1,5 @@
 # bs-20 - Category Budgets
-* **Status**: Not started
+* **Status**: Done
 * **Description**: Compare spending with a budget per category.
 * **Dependencies**: bs-10
 
