@@ -52,7 +52,7 @@ When adding a new tool, mirror this shape: `src/app/<tool>/_lib/` for pure logic
 
 ## Planning artifacts
 
-`artifacts/stories/` holds planning stories (status, dependencies, acceptance criteria) — check a story's `Status` field before assuming a feature is or isn't built, but don't fully trust it either; verify against the actual code, since stories can go stale after implementation.
+`artifacts/lite-workflow/{task id}-{title}/` holds one directory per task: `task.md` (status, dependencies, requirements) and `plan.md` (sub-tasks). Check the `Status` in `task.md` before assuming a feature is or isn't built, but verify against the actual code.
 
 ## Important: non-standard Next.js version
 
