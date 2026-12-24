@@ -31,6 +31,7 @@ Open [http://localhost:3000](http://localhost:3000).
 ## Tools
 
 - **Steam Intersect** (`src/app/steam-intersect/`) — find common games across Steam friends' libraries.
+- **Bank Statement Customizer** (`src/app/bank-statement-customizer/`) — view the transactions in a Capitec CSV statement.
 
 ## Architecture
 

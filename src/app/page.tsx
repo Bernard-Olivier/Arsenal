@@ -7,6 +7,11 @@ const tools: Tool[] = [
     description: "Find Steam games you and your friends own in common.",
     path: "/steam-intersect",
   },
+  {
+    name: "Bank Statement Customizer",
+    description: "View the transactions in a Capitec CSV statement.",
+    path: "/bank-statement-customizer",
+  },
 ];
 
 /** Home page: static menu of available tools. */
