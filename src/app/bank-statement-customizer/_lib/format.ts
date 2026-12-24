@@ -2,13 +2,18 @@
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**
- * Formats a `transactionDate` for display, e.g. `2025-07-01T01:24` as `1 Jul 2025 01:24`.
+ * Formats a date for display, e.g. `2025-06-26` as `26 Jun 2025`.
  * Works on the text alone, so the time zone can't shift it.
  */
+export function formatDate(date: string): string {
+  const [year, month, day] = date.split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
+}
+
+/** Formats a `transactionDate` for display, e.g. `2025-07-01T01:24` as `1 Jul 2025 01:24`. */
 export function formatTransactionDate(transactionDate: string): string {
   const [date, time] = transactionDate.split("T");
-  const [year, month, day] = date.split("-");
-  return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year} ${time}`;
+  return `${formatDate(date)} ${time}`;
 }
 
 /** Formats cents for display, e.g. `-123456` as `-1 234.56`. Null gives blank text. */

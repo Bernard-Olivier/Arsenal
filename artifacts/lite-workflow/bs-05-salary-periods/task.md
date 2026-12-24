@@ -1,5 +1,5 @@
 # bs-05 - Salary Periods
-* **Status**: Not started
+* **Status**: Done
 * **Description**: View the statement by pay period, with totals.
 * **Dependencies**: bs-00
 
@@ -28,3 +28,4 @@ Salary is paid around the 26th, so a useful period runs from one salary to the n
 2. A bonus or second income in the `Salary` category on a different day starts its own period. The user can choose their own dates, or change its category once bs-15 is built.
 3. A full pay period needs one export that covers both calendar months.
 4. Not confirmed: whether `Money Out` already includes the fee. Check it against the `Balance` column so that fees aren't counted twice in net.
+5. Confirmed in planning, against an export: `Money Out` already includes the fee, and no row has a fee without a `Money Out`. This settles note 4. Net is money in + money out.

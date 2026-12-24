@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   formatCents,
+  formatDate,
   formatTransactionDate,
 } from "@/src/app/bank-statement-customizer/_lib/format";
+
+describe("formatDate", () => {
+  it.each([
+    ["2025-06-26", "26 Jun 2025"],
+    ["2025-01-01", "1 Jan 2025"],
+    ["2024-02-29", "29 Feb 2024"],
+  ])("formats %s", (date, expected) => {
+    expect(formatDate(date)).toBe(expected);
+  });
+});
 
 describe("formatTransactionDate", () => {
   it.each([

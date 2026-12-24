@@ -43,3 +43,39 @@ export type StatementResult =
       /** Reason for the rejection. */
       error: StatementError;
     };
+
+/** A range of dates to view. Dates are text like `2025-06-26`, both inclusive. */
+export type Period = {
+  /** First date. */
+  start: string;
+  /** Last date. */
+  end: string;
+  /**
+   * `salary` starts on a salary date, `before-salary` is the incomplete part before
+   * the first salary, and `whole-statement` is used when there is no salary.
+   */
+  kind: "salary" | "before-salary" | "whole-statement";
+};
+
+/** Dates chosen by the user, as text like `2025-06-26`, both inclusive. May be blank or invalid. */
+export type OwnDates = {
+  /** First date. */
+  start: string;
+  /** Last date. */
+  end: string;
+};
+
+/** Why `OwnDates` can't be used. */
+export type DatesError = "blank-date" | "outside-statement" | "start-after-end";
+
+/** Totals for a list of transactions, in cents, signed as in the file. */
+export type PeriodTotals = {
+  /** Total money received. */
+  moneyIn: number;
+  /** Total money spent, including fees. */
+  moneyOut: number;
+  /** Total bank fees, already part of `moneyOut`. */
+  fees: number;
+  /** `moneyIn` plus `moneyOut`. */
+  net: number;
+};
