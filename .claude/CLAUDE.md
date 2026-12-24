@@ -48,7 +48,7 @@ When adding a new tool, mirror this shape: `src/app/<tool>/_lib/` for pure logic
 ## Testing
 
 - Vitest only; tests live in dot-named sibling directories mirroring the source tree, not colocated — e.g. `src/app.tests/steam-intersect/_lib/getCommonGames.test.ts` tests `src/app/steam-intersect/_lib/getCommonGames.ts`. `vitest.config.ts` includes `src/**/*.tests/**/*.test.ts`.
-- Per `.claude/rules/standards.md`, only backend/logic code is unit tested (`_lib/`); UI is verified via build/lint/manual checking, not component tests.
+- Per `.claude/rules/standards.md`, only backend/logic code is unit tested (`_lib/`); UI is verified via build/lint and ad hoc Playwright scripts (see `.claude/rules/testing.md`), not component tests.
 
 ## Planning artifacts
 
