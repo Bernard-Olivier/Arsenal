@@ -1,0 +1,44 @@
+# cr - Arsenal rewrite in C# and React
+* **Branch**: claude/affectionate-galileo-px7ple
+* **Goal**: Replace the Next.js app with a C# backend and a React + TypeScript frontend, for the same users and with the same behaviour.
+
+## Requirements
+1. The home page shows the tool menu. Current URLs, page titles, wording, styling, dark mode and responsive layout stay the same.
+2. Steam Intersect lookup accepts a vanity name, SteamID64 or profile URL. It keeps the same friend list, name filter, 2-10 selection limits and error messages.
+3. Results keep the shareable `?ids=` links, common games, excluded profiles, toggling, Update button, and loading and error states.
+4. `GET /api/test` returns the same response for external apps.
+5. Steam responses stay cached in memory for 5 minutes, and the API key never reaches the browser or logs.
+6. The Next.js code is removed. The GitHub workflow, Bicep, README, `CLAUDE.md`, `AGENTS.md`, `artifacts/standards.md` and Postman collection are updated to match.
+
+## Out of Scope
+* New features (including the `artifacts/todo.md` item), redesign, accounts or a database.
+* An image proxy: browsers load Steam avatars and icons directly from Steam. The user accepted that this exposes visitors' IP addresses to Steam.
+
+## Approach
+* **Backend**: .NET 10 with Domain, Application, Infrastructure and Api projects (Clean Architecture, dependencies point inward), using minimal API endpoints. Expected failures are returned as typed results.
+* **Frontend**: Vite, React 19, strict TypeScript, React Router, Zustand and Tailwind v4, reusing existing components where possible.
+* **Layout**: `backend/` and `frontend/`. ASP.NET Core serves the built frontend as one app on the existing single Azure Web App (Linux, F1).
+* **Conventions**: tools stay independent of each other, with JSDoc in TypeScript and XML docs in C# on every function and member.
+* **Config**: still `STEAM_API_KEY`, using .NET user secrets or an environment variable locally. Never committed.
+* **Cutover**: the Next.js app is removed only once the new app matches it. Merging to main deploys the new app.
+
+## Testing
+* **Backend**: port all existing tests to xUnit, and add API endpoint tests against a fake Steam.
+* **Frontend**: `@playwright/test` is a dev dependency in `frontend/`, run with `npm run test:e2e`. Tests run in Chromium against the real ASP.NET Core app with a fake Steam, so they need no API key and use only made-up profiles. They cover:
+  * the home page and navigation
+  * lookup, including each error message
+  * filtering and the 2-10 selection limits
+  * results, including opening a shared link directly, excluded profiles, toggling and Update, and loading and error states
+* **CI**: the GitHub workflow runs the .NET tests, frontend lint, typecheck and build, and the Playwright tests. Deployment only goes ahead if they all pass.
+* No frontend unit tests.
+
+## Decisions
+* Friend lists stay uncached, as today; all other Steam responses are cached for 5 minutes. (cr-05)
+* The backend works out the "last online" duration text, so its tests port to xUnit. (cr-05)
+* When the browser can't reach Arsenal, or the server has no API key, the nearest existing error message shows. (cr-05, cr-10)
+* Unknown pages show "404 | This page could not be found." with status 404. (cr-00)
+* Each page's title and description stay in the served HTML, so link previews keep working. (cr-00, cr-05, cr-10)
+* The pipeline still runs on main only, and the infrastructure step now waits for all checks. (cr-15)
+
+## For the user
+* Live check with a real `STEAM_API_KEY`: none is available in the build environment.
