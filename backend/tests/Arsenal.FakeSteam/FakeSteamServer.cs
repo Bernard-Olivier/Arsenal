@@ -1,11 +1,12 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Arsenal.FakeSteam;
 
 /// <summary>
-/// A web server that answers like the Steam Web API, with the made-up people in
+/// A web server that answers like the Steam Web API, with the made-up people and games in
 /// <see cref="FakeSteamData"/>. Listens on this machine only.
 /// </summary>
 public sealed class FakeSteamServer : IAsyncDisposable
@@ -33,11 +34,12 @@ public sealed class FakeSteamServer : IAsyncDisposable
         _app.MapGet("/avatars/{steamId}.svg", (string steamId) =>
             Results.Text(FakeSteamData.AvatarOf(steamId), "image/svg+xml"));
 
-        var steamUser = _app.MapGroup("/ISteamUser");
-        steamUser.AddEndpointFilter(RecordAndCheckKeyAsync);
-        steamUser.MapGet("/ResolveVanityURL/v1/", ResolveVanityName);
-        steamUser.MapGet("/GetFriendList/v1/", GetFriendList);
-        steamUser.MapGet("/GetPlayerSummaries/v2/", GetPlayerSummaries);
+        var steam = _app.MapGroup("");
+        steam.AddEndpointFilter(RecordAndCheckKeyAsync);
+        steam.MapGet("/ISteamUser/ResolveVanityURL/v1/", ResolveVanityName);
+        steam.MapGet("/ISteamUser/GetFriendList/v1/", GetFriendList);
+        steam.MapGet("/ISteamUser/GetPlayerSummaries/v2/", GetPlayerSummaries);
+        steam.MapGet("/IPlayerService/GetOwnedGames/v1/", GetOwnedGames);
     }
 
     /// <summary>Address the server listens on.</summary>
@@ -104,8 +106,13 @@ public sealed class FakeSteamServer : IAsyncDisposable
     /// <param name="steamIds">Comma-separated SteamID64s.</param>
     private static IResult GetPlayerSummaries(HttpContext context, string steamIds)
     {
-        var avatarRoot = $"{context.Request.Scheme}://{context.Request.Host}/avatars";
         var requestedIds = steamIds.Split(',');
+        if (requestedIds.Contains(FakeSteamData.FailureId))
+        {
+            return Fail(context, StatusCodes.Status500InternalServerError);
+        }
+
+        var avatarRoot = $"{context.Request.Scheme}://{context.Request.Host}/avatars";
         // Like Steam, the answer doesn't follow the requested order.
         var players = FakeSteamData.People
             .Where(person => requestedIds.Contains(person.SteamId))
@@ -120,6 +127,29 @@ public sealed class FakeSteamServer : IAsyncDisposable
                 ? [KeyValuePair.Create<string, object>("lastlogoff", lastLogoff)]
                 : []).ToDictionary());
         return Results.Json(new { response = new { players } });
+    }
+
+    /// <summary>Answers GetOwnedGames; like Steam, leaves out the games of a hidden library.</summary>
+    /// <param name="context">The call.</param>
+    /// <param name="steamId">The person whose library is asked for.</param>
+    /// <param name="includeAppInfo">Whether to include names and icons.</param>
+    private static IResult GetOwnedGames(
+        HttpContext context, string steamId, [FromQuery(Name = "include_appinfo")] bool includeAppInfo = false)
+    {
+        if (steamId == FakeSteamData.FailingLibraryId)
+        {
+            return Fail(context, StatusCodes.Status500InternalServerError);
+        }
+
+        if (FakeSteamData.LibraryOf(steamId) is not { } library)
+        {
+            return Results.Json(new { response = new { } });
+        }
+
+        object[] games = includeAppInfo
+            ? [.. library.Select(game => new { appid = game.AppId, name = game.Name, img_icon_url = game.IconHash })]
+            : [.. library.Select(game => new { appid = game.AppId })];
+        return Results.Json(new { response = new { game_count = games.Length, games } });
     }
 
     /// <summary>

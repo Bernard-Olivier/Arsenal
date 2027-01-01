@@ -30,6 +30,10 @@ public abstract partial record SteamIdentity
     /// <param name="value">The text to check.</param>
     public static bool IsSteamId64(string value) => SteamId64Pattern().IsMatch(value);
 
+    /// <summary>Removes the surrounding whitespace JavaScript's <c>trim()</c> would remove.</summary>
+    /// <param name="value">The text to trim.</param>
+    public static string Trim(string value) => value.AsSpan().Trim(Whitespace).ToString();
+
     /// <summary>
     /// Classifies user input as a Steam identity. Accepts a bare SteamID64, a bare vanity name, or
     /// a steamcommunity.com <c>/id/{vanity}</c> or <c>/profiles/{steamid64}</c> address.
@@ -38,7 +42,7 @@ public abstract partial record SteamIdentity
     /// <returns>The identity, or <see langword="null"/> when the input fits none of the accepted forms.</returns>
     public static SteamIdentity? Parse(string input)
     {
-        var trimmed = input.AsSpan().Trim(Whitespace).ToString();
+        var trimmed = Trim(input);
 
         var urlMatch = ProfileUrlPattern().Match(trimmed);
         if (!urlMatch.Success)

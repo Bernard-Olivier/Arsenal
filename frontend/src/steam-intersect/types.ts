@@ -1,4 +1,4 @@
-/** A Steam profile as the lookup endpoint returns it. */
+/** A Steam profile as the endpoints return it. */
 export type SteamProfile = {
   /** The person's SteamID64 (17-digit numeric id). */
   steamId: string;
@@ -47,4 +47,45 @@ export type LookupResult =
       ok: false;
       /** Why the lookup failed. */
       error: LookupErrorCode;
+    };
+
+/** A game in someone's Steam library. */
+export type SteamGame = {
+  /** The game's Steam application id. */
+  appId: number;
+  /** Display name. */
+  name: string;
+  /** Absolute URL of the icon, or `null` when the game has none. */
+  iconUrl: string | null;
+};
+
+/** Someone left out of a comparison. */
+export type ExcludedProfile = {
+  /** Display name if known, otherwise the id from the link. */
+  label: string;
+  /** Why they were left out: a private profile, or anything else that made them unreadable. */
+  reason: "private" | "unavailable";
+};
+
+/** A group's common games. */
+export type CommonGames = {
+  /** People whose library could be read, in the order requested. */
+  profiles: SteamProfile[];
+  /** Games all of them own, not sorted. */
+  games: SteamGame[];
+  /** People left out, in the order requested. */
+  excluded: ExcludedProfile[];
+};
+
+/** Result of comparing the game libraries of a group. */
+export type CommonGamesResult =
+  | ({
+      /** Discriminator: at least one library could be read. */
+      ok: true;
+    } & CommonGames)
+  | {
+      /** Discriminator: nothing could be compared. */
+      ok: false;
+      /** People left out, or `null` when the reply didn't say, e.g. because Arsenal is unreachable. */
+      excluded: ExcludedProfile[] | null;
     };

@@ -21,8 +21,8 @@ public sealed class SteamApiClientTests
 
     private readonly ManualTimeProvider _time = new();
 
-    /// <summary>The three calls, to check behaviour they share.</summary>
-    public static TheoryData<string> AllCalls => ["vanity", "friends", "profiles"];
+    /// <summary>The calls, to check behaviour they share.</summary>
+    public static TheoryData<string> AllCalls => ["vanity", "friends", "profiles", "games"];
 
     [Fact]
     public async Task A_vanity_name_resolves_to_its_steam_id()
@@ -105,6 +105,7 @@ public sealed class SteamApiClientTests
 
         Assert.Equal(SteamError.ApiFailure, ErrorOf(await ResolveAsync(client, "example-user")));
         Assert.Equal(SteamError.ApiFailure, ErrorOf(await GetProfilesAsync(client, "111")));
+        Assert.Equal(SteamError.ApiFailure, ErrorOf(await GetOwnedGamesAsync(client)));
     }
 
     [Fact]
@@ -197,6 +198,61 @@ public sealed class SteamApiClientTests
         Assert.Equal(2, steam.Requests.Count);
     }
 
+    [Fact]
+    public async Task Owned_games_keep_steams_order_and_get_an_icon_address()
+    {
+        var steam = new StubSteam(
+            """
+            {"response":{"game_count":4,"games":[
+              {"appid":900,"name":"Example Game","img_icon_url":"abc123"},
+              {"appid":100,"name":"Empty Icon","img_icon_url":""},
+              {"appid":300,"name":"No Icon"},
+              {"appid":200,"img_icon_url":"def456"}]}}
+            """);
+
+        Assert.Equal(
+            [
+                new SteamGame(
+                    900,
+                    "Example Game",
+                    "https://media.steampowered.com/steamcommunity/public/images/apps/900/abc123.jpg"),
+                new SteamGame(100, "Empty Icon", null),
+                new SteamGame(300, "No Icon", null),
+                new SteamGame(
+                    200, "", "https://media.steampowered.com/steamcommunity/public/images/apps/200/def456.jpg"),
+            ],
+            ValueOf(await GetOwnedGamesAsync(CreateClient(steam)))!);
+        Assert.Equal(
+            [$"https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=test-key&steamid={SteamId}&include_appinfo=true"],
+            steam.Requests);
+    }
+
+    [Fact]
+    public async Task An_empty_library_is_not_a_hidden_one()
+    {
+        var steam = new StubSteam("""{"response":{"game_count":0,"games":[]}}""");
+
+        Assert.Empty(ValueOf(await GetOwnedGamesAsync(CreateClient(steam)))!);
+    }
+
+    [Theory]
+    [InlineData("""{"response":{"games":[{"appid":900,"name":"Example Game","img_icon_url":""}]}}""", false)]
+    [InlineData("""{"response":{}}""", true)]
+    public async Task Libraries_are_reused_for_five_minutes_even_when_hidden(string body, bool isHidden)
+    {
+        var steam = new StubSteam(body);
+        var client = CreateClient(steam);
+
+        Assert.Equal(isHidden, ValueOf(await GetOwnedGamesAsync(client)) is null);
+        _time.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(isHidden, ValueOf(await GetOwnedGamesAsync(client)) is null);
+        Assert.Single(steam.Requests);
+
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+        await GetOwnedGamesAsync(client);
+        Assert.Equal(2, steam.Requests.Count);
+    }
+
     [Theory]
     [MemberData(nameof(AllCalls))]
     public async Task An_error_status_is_a_failure_and_is_not_cached(string call)
@@ -226,6 +282,8 @@ public sealed class SteamApiClientTests
     [InlineData("profiles", """{"response":{}}""")]
     [InlineData("profiles", """{"response":{"players":[{"steamid":"111"}]}}""")]
     [InlineData("profiles", """{"response":{"players":[null]}}""")]
+    [InlineData("games", "{}")]
+    [InlineData("games", """{"response":{"games":[{}]}}""")]
     public async Task Answers_without_the_expected_parts_are_failures(string call, string body) =>
         Assert.Equal(SteamError.ApiFailure, await ErrorOfCallAsync(CreateClient(new StubSteam(body)), call));
 
@@ -362,12 +420,17 @@ public sealed class SteamApiClientTests
         SteamApiClient client, params string[] steamIds) =>
         client.GetProfilesAsync(steamIds, TestContext.Current.CancellationToken);
 
+    /// <summary>Fetches the library of the made-up user.</summary>
+    private static Task<SteamResult<IReadOnlyList<SteamGame>?>> GetOwnedGamesAsync(SteamApiClient client) =>
+        client.GetOwnedGamesAsync(SteamId, TestContext.Current.CancellationToken);
+
     /// <summary>Makes one of <see cref="AllCalls"/>, which must fail, and returns the reason.</summary>
     private static async Task<SteamError> ErrorOfCallAsync(SteamApiClient client, string call) => call switch
     {
         "vanity" => ErrorOf(await ResolveAsync(client, "example-user")),
         "friends" => ErrorOf(await GetFriendIdsAsync(client)),
         "profiles" => ErrorOf(await GetProfilesAsync(client, "111")),
+        "games" => ErrorOf(await GetOwnedGamesAsync(client)),
         _ => throw new ArgumentOutOfRangeException(nameof(call)),
     };
 

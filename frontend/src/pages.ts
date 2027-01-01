@@ -24,6 +24,11 @@ export const pages: Page[] = [
     title: "Steam Intersect | Arsenal",
     description: "Find Steam games you and your friends own in common.",
   },
+  {
+    path: "/steam-intersect/results",
+    title: "Common Games | Steam Intersect | Arsenal",
+    description: "Games owned in common by the selected Steam profiles.",
+  },
 ];
 
 /** Metadata for addresses that match no page. */

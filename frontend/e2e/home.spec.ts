@@ -53,6 +53,11 @@ for (const { path, title, description } of [
     title: "Steam Intersect | Arsenal",
     description: "Find Steam games you and your friends own in common.",
   },
+  {
+    path: "/steam-intersect/results?ids=10000000000000001,10000000000000012",
+    title: "Common Games | Steam Intersect | Arsenal",
+    description: "Games owned in common by the selected Steam profiles.",
+  },
 ]) {
   test(`the HTML served for ${path} holds its own title and description`, async ({ request }) => {
     const response = await request.get(path);

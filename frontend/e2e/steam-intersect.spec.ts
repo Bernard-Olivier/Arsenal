@@ -1,27 +1,16 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-
-// The people below are made up; they live in backend/tests/Arsenal.FakeSteam/FakeSteamData.cs.
-
-/** SteamID64 of the person whose lookup succeeds. */
-const USER_ID = "10000000000000001";
-/** Everyone in the user's list, in the order shown. */
-const NAMES_IN_ORDER = [
-  "Aardvark",
-  "badger",
-  "Camel",
-  "Dingo",
-  "Éclair",
-  "Example User",
-  "Falcon",
-  "Gecko",
-  "Heron",
-  "Ibis",
-  "Jackal",
-  "Koala",
-  "Lemur",
-  "Meerkat",
-  "Newt with a display name far too long to fit on one card",
-];
+import {
+  answerGameIcons,
+  card,
+  cardButton,
+  expectNames,
+  holdNextRequest,
+  LOOKUP_ADDRESS,
+  lookUp,
+  NAMES_IN_ORDER,
+  openFriendList,
+  USER_ID,
+} from "./steam-intersect-helpers";
 
 /** Message for input that can't be a Steam profile. */
 const INVALID_INPUT_MESSAGE =
@@ -29,53 +18,12 @@ const INVALID_INPUT_MESSAGE =
 /** Message when Steam, or Arsenal itself, can't be reached. */
 const API_FAILURE_MESSAGE = "Steam couldn't be reached. Try again in a moment.";
 
+// "Create group" opens the results, which show game icons.
+test.beforeEach(({ page }) => answerGameIcons(page));
+
 /** The name filter above the list. */
 function filterInput(page: Page): Locator {
   return page.getByRole("searchbox", { name: "Filter friends by name" });
-}
-
-/** The card of the person with exactly this name. */
-function card(page: Page, name: string): Locator {
-  return page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
-}
-
-/** The select button on someone's card. */
-function cardButton(page: Page, name: string): Locator {
-  return card(page, name).getByRole("button");
-}
-
-/** Checks the names shown, in order. */
-async function expectNames(page: Page, names: string[]): Promise<void> {
-  // The first line of each card is the name.
-  await expect(page.locator("li button > span:first-of-type > span:first-child")).toHaveText(names);
-}
-
-/** Enters an identity and submits it. */
-async function lookUp(page: Page, input: string): Promise<void> {
-  await page.getByRole("textbox", { name: "Steam profile" }).fill(input);
-  await page.getByRole("button", { name: "Find friends" }).click();
-}
-
-/** Keeps the next lookup waiting until the returned function is called. */
-async function holdNextLookup(page: Page): Promise<() => void> {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
-  await page.route(
-    "**/api/steam-intersect/lookup",
-    async (route) => {
-      await released;
-      await route.continue();
-    },
-    { times: 1 },
-  );
-  return release;
-}
-
-/** Opens the tool and looks up the made-up user. */
-async function openFriendList(page: Page): Promise<void> {
-  await page.goto("/steam-intersect");
-  await lookUp(page, "example-user");
-  await expectNames(page, NAMES_IN_ORDER);
 }
 
 for (const { kind, input } of [
@@ -126,7 +74,7 @@ test("the Steam message shows when Arsenal can't be reached or answers with some
 }) => {
   await page.goto("/steam-intersect");
 
-  await page.route("**/api/steam-intersect/lookup", (route) => route.abort());
+  await page.route(LOOKUP_ADDRESS, (route) => route.abort());
   await lookUp(page, "example-user");
   await expect(page.getByRole("alert")).toHaveText(API_FAILURE_MESSAGE);
 
@@ -136,18 +84,18 @@ test("the Steam message shows when Arsenal can't be reached or answers with some
     { status: 200, json: {} },
   ]) {
     // A different message first, so each answer has to bring the Steam message back.
-    await page.unroute("**/api/steam-intersect/lookup");
+    await page.unroute(LOOKUP_ADDRESS);
     await lookUp(page, "not a valid id!!");
     await expect(page.getByRole("alert")).toHaveText(INVALID_INPUT_MESSAGE);
 
-    await page.route("**/api/steam-intersect/lookup", (route) => route.fulfill(answer));
+    await page.route(LOOKUP_ADDRESS, (route) => route.fulfill(answer));
     await lookUp(page, "example-user");
     await expect(page.getByRole("alert")).toHaveText(API_FAILURE_MESSAGE);
   }
 });
 
 test("the button is disabled without input and during a lookup", async ({ page }) => {
-  const release = await holdNextLookup(page);
+  const release = await holdNextRequest(page, LOOKUP_ADDRESS);
   await page.goto("/steam-intersect");
   const input = page.getByRole("textbox", { name: "Steam profile" });
   const button = page.locator("form button");
@@ -168,7 +116,7 @@ test("the button is disabled without input and during a lookup", async ({ page }
 });
 
 test("going back during a lookup shows the home page", async ({ page }) => {
-  await holdNextLookup(page);
+  await holdNextRequest(page, LOOKUP_ADDRESS);
   await page.goto("/");
   await page.getByRole("link", { name: "Steam Intersect" }).click();
   await lookUp(page, "example-user");
@@ -182,7 +130,7 @@ test("going back during a lookup shows the home page", async ({ page }) => {
 test("Create group still works during another lookup", async ({ page }) => {
   await openFriendList(page);
   await cardButton(page, "Heron").click();
-  await holdNextLookup(page);
+  await holdNextRequest(page, LOOKUP_ADDRESS);
   await lookUp(page, "example-private-list");
   await expect(page.getByRole("button", { name: "Finding…" })).toBeVisible();
 
@@ -193,7 +141,7 @@ test("Create group still works during another lookup", async ({ page }) => {
 });
 
 test("a late reply to an earlier lookup doesn't replace the latest one", async ({ page }) => {
-  const release = await holdNextLookup(page);
+  const release = await holdNextRequest(page, LOOKUP_ADDRESS);
   await page.goto("/");
   await page.getByRole("link", { name: "Steam Intersect" }).click();
   await lookUp(page, "example-nobody");
@@ -203,7 +151,7 @@ test("a late reply to an earlier lookup doesn't replace the latest one", async (
   await lookUp(page, "example-user");
   await expectNames(page, NAMES_IN_ORDER);
 
-  const lateReply = page.waitForResponse("**/api/steam-intersect/lookup");
+  const lateReply = page.waitForResponse(LOOKUP_ADDRESS);
   release();
   await (await lateReply).finished();
   // Gives the page time to act on the reply, so a wrong result would show by now.

@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddTransient<ProfileLookup>();
+builder.Services.AddTransient<CommonGames>();
 // Safe over HTTPS: only public pages and assets are compressed, never API responses.
 builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 

@@ -53,7 +53,15 @@
 * The existing tests and Postman collection contain what appears to be a real person's Steam ID and vanity name. New tests use made-up identities; cr-15 removes the old ones. (cr-05, cr-15)
 * A late reply from an earlier lookup is ignored, so it can't replace a newer list. Today's app lets it. Deliberate small improvement. (cr-05)
 * Requests to Arsenal must not run inside React's async `startTransition`: it freezes React Router navigation until they finish. Use plain pending state. (cr-05, cr-10)
+* Results come from `POST /api/steam-intersect/common-games`, with the ids in the body. Failures also list who was excluded, as a failed Update refreshes that line today. (cr-10)
+* Malformed ids in a link are never sent to Steam; they are listed as unavailable. Spaces around ids are ignored. (cr-10)
+* There is still no cap on the number of ids, but each request makes at most 10 library calls at a time and its body is limited to 1 MB. (cr-10)
+* The browser sorts games in `en-US` order, so everyone with a link sees the same order. (cr-10)
+* Update stays enabled after a failure, so "Try again" works. Today it stays disabled until someone is toggled. Deliberate small improvement. (cr-10)
+* If Arsenal can't be reached on Update, the failure message shows with 0 games and the excluded line stays as it was. Today the page crashes. (cr-10)
+* The browser keeps the last opened group in memory, so browser Back and Forward return to it at the same scroll position with no new request, as today. Earlier groups are looked up again. (cr-10)
 
 ## For the user
 * Live check with a real `STEAM_API_KEY`: none is available in the build environment.
 * Decide whether git history should be cleaned of the real Steam ID and vanity name: removing the files in cr-15 doesn't remove them from history. (cr-15)
+* Consider a limit on ids per request, or rate limiting: as today, one large request can trigger many Steam calls on your API key. Out of scope here. (cr-10)

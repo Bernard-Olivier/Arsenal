@@ -145,5 +145,9 @@ public sealed class ProfileLookupTests
             Calls.Add($"profiles {string.Join(",", steamIds)}");
             return Task.FromResult(Profiles(steamIds));
         }
+
+        /// <inheritdoc />
+        public Task<SteamResult<IReadOnlyList<SteamGame>?>> GetOwnedGamesAsync(
+            string steamId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

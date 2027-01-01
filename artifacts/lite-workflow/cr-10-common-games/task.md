@@ -1,5 +1,5 @@
 # cr-10 - Common games
-* **Status**: Not started
+* **Status**: Review required
 * **Description**: A group sees the games they all own, from a selection or a shared link, and can adjust who is included.
 * **Dependencies**: cr-05
 
@@ -36,3 +36,6 @@ This is the second step of Steam Intersect: comparing the game libraries of the 
 1. The "you" badge goes to the first readable profile in the link, as today.
 2. Opening a link with different ids resets the group and its games.
 3. Today the games list is sorted on the server with JavaScript's `localeCompare`. The new list should match that order. Sorting in the browser is suggested, as the friend list does; settle it in this task's plan.
+4. Ids in a link that aren't 17 digits are never sent to Steam; they show as "(unavailable)" under their raw text. Spaces around ids are ignored. Today both are sent to Steam as they are.
+5. Update stays enabled after a failed update, so "Try again" works. Today it stays disabled until someone is toggled.
+6. When an update can't reach Arsenal, the failure message shows with "0 games in common", and the excluded line stays as it was. Today the page crashes.

@@ -26,4 +26,13 @@ public interface ISteamClient
     /// <returns>Profiles in the order of <paramref name="steamIds"/>, leaving out ids Steam doesn't know.</returns>
     Task<SteamResult<IReadOnlyList<SteamProfile>>> GetProfilesAsync(
         IReadOnlyList<string> steamIds, CancellationToken cancellationToken);
+
+    /// <summary>Fetches the games a person owns.</summary>
+    /// <param name="steamId">The person's SteamID64.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>
+    /// The games, empty when there are none, or <see langword="null"/> when the library is hidden.
+    /// </returns>
+    Task<SteamResult<IReadOnlyList<SteamGame>?>> GetOwnedGamesAsync(
+        string steamId, CancellationToken cancellationToken);
 }

@@ -39,6 +39,25 @@ internal sealed record PlayerSummariesResponse(
 internal sealed record PlayerSummaries(
     [property: JsonPropertyName("players"), JsonRequired] IReadOnlyList<PlayerSummary> Players);
 
+/// <summary>Body of a GetOwnedGames v1 response.</summary>
+/// <param name="Response">The result.</param>
+internal sealed record OwnedGamesResponse(
+    [property: JsonPropertyName("response"), JsonRequired] OwnedGames Response);
+
+/// <summary>Result of fetching a library.</summary>
+/// <param name="Games">The games; absent when the library is hidden.</param>
+internal sealed record OwnedGames(
+    [property: JsonPropertyName("games")] IReadOnlyList<OwnedGame>? Games);
+
+/// <summary>The parts of an owned game this app uses.</summary>
+/// <param name="AppId">The game's Steam application id.</param>
+/// <param name="Name">Display name; Steam leaves it out for some games.</param>
+/// <param name="IconHash">Names the icon file; empty or absent when there is no icon.</param>
+internal sealed record OwnedGame(
+    [property: JsonPropertyName("appid"), JsonRequired] long AppId,
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("img_icon_url")] string? IconHash);
+
 /// <summary>The parts of a player summary this app uses.</summary>
 /// <param name="SteamId">The player's SteamID64.</param>
 /// <param name="PersonaName">Steam display name.</param>

@@ -1,5 +1,11 @@
 import { ERROR_MESSAGES } from "./errorMessages";
-import type { LookupErrorCode, LookupResult, SteamProfile } from "./types";
+import type {
+  CommonGames,
+  CommonGamesResult,
+  LookupErrorCode,
+  LookupResult,
+  SteamProfile,
+} from "./types";
 
 /** The parts of a lookup response this app reads, from either a success or a ProblemDetails. */
 type LookupResponseBody = {
@@ -36,5 +42,35 @@ export async function lookupProfiles(input: string): Promise<LookupResult> {
     return { ok: false, error: isLookupErrorCode(code) ? code : "api-failure" };
   } catch {
     return { ok: false, error: "api-failure" };
+  }
+}
+
+/**
+ * Finds the games a group all own. Never throws: a lost connection, an abort or a response it
+ * doesn't recognise becomes a failure that doesn't say who was left out.
+ *
+ * @param steamIds Ids of the people to compare.
+ * @param signal Aborts the request; the caller must check it before using the result.
+ */
+export async function findCommonGames(
+  steamIds: string[],
+  signal: AbortSignal,
+): Promise<CommonGamesResult> {
+  try {
+    const response = await fetch("/api/steam-intersect/common-games", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ steamIds }),
+      signal,
+    });
+    const { profiles, games, excluded } = (await response.json()) as Partial<CommonGames>;
+    if (!Array.isArray(excluded)) {
+      return { ok: false, excluded: null };
+    }
+    return response.ok && Array.isArray(profiles) && Array.isArray(games)
+      ? { ok: true, profiles, games, excluded }
+      : { ok: false, excluded };
+  } catch {
+    return { ok: false, excluded: null };
   }
 }

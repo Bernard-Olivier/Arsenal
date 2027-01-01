@@ -1,6 +1,6 @@
 namespace Arsenal.FakeSteam;
 
-/// <summary>The made-up people the fake Steam knows. No id, name or vanity name belongs to a real person.</summary>
+/// <summary>The made-up people and games the fake Steam knows. No id, name or vanity name belongs to a real person.</summary>
 public static class FakeSteamData
 {
     /// <summary>SteamID64 of the person whose lookup succeeds.</summary>
@@ -26,6 +26,45 @@ public static class FakeSteamData
 
     /// <summary>A valid vanity name nobody has.</summary>
     public const string UnknownVanityName = "example-nobody";
+
+    /// <summary>SteamID64 of someone who owns the shared games, and one the user doesn't have.</summary>
+    public const string SharedLibraryId = "10000000000000012";
+
+    /// <summary>SteamID64 of someone who owns only some of the shared games.</summary>
+    public const string SmallLibraryId = "10000000000000018";
+
+    /// <summary>SteamID64 of someone who shares no games with anyone.</summary>
+    public const string UnsharedLibraryId = "10000000000000014";
+
+    /// <summary>SteamID64 of someone with a public profile whose library is hidden.</summary>
+    public const string HiddenLibraryId = "10000000000000015";
+
+    /// <summary>SteamID64 of someone whose library call makes Steam fail.</summary>
+    public const string FailingLibraryId = "10000000000000016";
+
+    /// <summary>SteamID64 of someone with a private profile, which hides their library too.</summary>
+    public const string PrivateProfileId = "10000000000000021";
+
+    /// <summary>A game with an icon, last in name order.</summary>
+    private static readonly FakeGame ZebraQuest = new(9000001, "Zebra Quest", "zebra-icon");
+
+    /// <summary>A game without an icon, whose accent matters for name order.</summary>
+    private static readonly FakeGame EclairBakery = new(9000002, "Éclair Bakery", "");
+
+    /// <summary>A game with an icon.</summary>
+    private static readonly FakeGame MangoRacer = new(9000003, "Mango Racer", "mango-icon");
+
+    /// <summary>A game whose lower-case first letter matters for name order.</summary>
+    private static readonly FakeGame AppleOrchard = new(9000004, "apple Orchard", "apple-icon");
+
+    /// <summary>A game only the user owns.</summary>
+    private static readonly FakeGame SoloVoyage = new(9000005, "Solo Voyage", "solo-icon");
+
+    /// <summary>A game only <see cref="SharedLibraryId"/> owns.</summary>
+    private static readonly FakeGame BurrowBuilder = new(9000006, "Burrow Builder", "burrow-icon");
+
+    /// <summary>A game only <see cref="UnsharedLibraryId"/> owns.</summary>
+    private static readonly FakeGame LonelyLighthouse = new(9000007, "Lonely Lighthouse", "lonely-icon");
 
     /// <summary>Shown as "3 hours"; a little longer, so the text stays the same while tests run.</summary>
     private static readonly TimeSpan ThreeHours = new(3, 20, 0);
@@ -75,6 +114,18 @@ public static class FakeSteamData
         _ => null,
     };
 
+    /// <summary>Finds the games someone owns, in no particular order, as on Steam.</summary>
+    /// <param name="steamId">The person's SteamID64.</param>
+    /// <returns>The games, or <see langword="null"/> when the library is hidden.</returns>
+    public static IReadOnlyList<FakeGame>? LibraryOf(string steamId) => steamId switch
+    {
+        UserId => [ZebraQuest, SoloVoyage, EclairBakery, MangoRacer, AppleOrchard],
+        SharedLibraryId => [AppleOrchard, BurrowBuilder, EclairBakery, ZebraQuest, MangoRacer],
+        SmallLibraryId => [MangoRacer, AppleOrchard],
+        UnsharedLibraryId => [LonelyLighthouse],
+        _ => null,
+    };
+
     /// <summary>Draws an avatar: a plain square whose colour depends on the person.</summary>
     /// <param name="steamId">The person's SteamID64.</param>
     public static string AvatarOf(string steamId)
@@ -97,3 +148,9 @@ public sealed record FakePerson(
     /// <param name="now">The current time.</param>
     public long? LastLogoffAt(DateTimeOffset now) => (now - OfflineFor)?.ToUnixTimeSeconds();
 }
+
+/// <summary>A made-up game.</summary>
+/// <param name="AppId">Its Steam application id.</param>
+/// <param name="Name">Its display name.</param>
+/// <param name="IconHash">Names its icon file; empty when it has none.</param>
+public sealed record FakeGame(int AppId, string Name, string IconHash);

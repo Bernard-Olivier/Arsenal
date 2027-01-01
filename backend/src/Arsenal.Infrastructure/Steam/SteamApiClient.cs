@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Arsenal.Infrastructure.Steam;
 
 /// <summary>
-/// Calls the Steam Web API. Vanity names and profiles are reused for <see cref="CacheDuration"/>;
+/// Calls the Steam Web API. Vanity names, profiles and game libraries are reused for <see cref="CacheDuration"/>;
 /// failures and friend lists never are.
 /// </summary>
 /// <param name="httpClient">HTTP client whose base address is the Steam Web API.</param>
@@ -24,6 +24,9 @@ public sealed partial class SteamApiClient(
 
     /// <summary>Most ids Steam accepts in one GetPlayerSummaries call.</summary>
     public const int ProfilesBatchSize = 100;
+
+    /// <summary>Address Steam serves game icons from.</summary>
+    private const string IconBaseUrl = "https://media.steampowered.com/steamcommunity/public/images/apps";
 
     /// <summary>Rejects nulls where the response models don't allow them.</summary>
     private static readonly JsonSerializerOptions JsonOptions = new() { RespectNullableAnnotations = true };
@@ -90,6 +93,31 @@ public sealed partial class SteamApiClient(
             [.. steamIds.Select(id => profilesById.GetValueOrDefault(id)).OfType<SteamProfile>()]);
     }
 
+    /// <inheritdoc />
+    public async Task<SteamResult<IReadOnlyList<SteamGame>?>> GetOwnedGamesAsync(
+        string steamId, CancellationToken cancellationToken)
+    {
+        var cacheKey = $"steam:owned-games:{steamId}";
+        if (cache.TryGet<IReadOnlyList<SteamGame>?>(cacheKey, out var cached))
+        {
+            return SteamResult<IReadOnlyList<SteamGame>?>.Success(cached);
+        }
+
+        var result = await GetAsync<OwnedGamesResponse, IReadOnlyList<SteamGame>?>(
+            "/IPlayerService/GetOwnedGames/v1/",
+            $"steamid={Uri.EscapeDataString(steamId)}&include_appinfo=true",
+            body => body.Response.Games is { } ownedGames ? [.. ownedGames.Select(ToGame)] : null,
+            cancellationToken);
+
+        // A hidden library is cached too, as null.
+        if (result.TryGetValue(out var games, out _))
+        {
+            cache.Set(cacheKey, games, CacheDuration);
+        }
+
+        return result;
+    }
+
     /// <summary>Fetches and caches one batch of profiles.</summary>
     /// <param name="steamIds">At most <see cref="ProfilesBatchSize"/> SteamID64s.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -126,6 +154,13 @@ public sealed partial class SteamApiClient(
         IsPrivate: player.CommunityVisibilityState != 3,
         player.PersonaState,
         player.LastLogoff);
+
+    /// <summary>Converts an owned game, working out the address of its icon.</summary>
+    /// <param name="game">Steam's entry.</param>
+    private static SteamGame ToGame(OwnedGame game) => new(
+        game.AppId,
+        game.Name ?? "",
+        string.IsNullOrEmpty(game.IconHash) ? null : $"{IconBaseUrl}/{game.AppId}/{game.IconHash}.jpg");
 
     /// <summary>Sends one GET request to Steam and converts its JSON answer.</summary>
     /// <typeparam name="TBody">Shape of the response body.</typeparam>

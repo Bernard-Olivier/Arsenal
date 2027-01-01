@@ -20,6 +20,10 @@ namespace Arsenal.Api.Tests;
 public sealed class SteamIntersectEndpointsTests : IAsyncLifetime
 {
     private const string LookupAddress = "/api/steam-intersect/lookup";
+    private const string CommonGamesAddress = "/api/steam-intersect/common-games";
+
+    /// <summary>Address Steam serves game icons from.</summary>
+    private const string IconRoot = "https://media.steampowered.com/steamcommunity/public/images/apps";
 
     private readonly DirectoryInfo _webRoot = Directory.CreateTempSubdirectory("arsenal-tests-");
     private readonly List<WebApplicationFactory<Program>> _factories = [];
@@ -30,6 +34,11 @@ public sealed class SteamIntersectEndpointsTests : IAsyncLifetime
     {
         await File.WriteAllTextAsync(
             Path.Combine(_webRoot.FullName, "404.html"), "not-found page", TestContext.Current.CancellationToken);
+        _webRoot.CreateSubdirectory("steam-intersect");
+        await File.WriteAllTextAsync(
+            Path.Combine(_webRoot.FullName, "steam-intersect", "results.html"),
+            "results page",
+            TestContext.Current.CancellationToken);
         _steam = await FakeSteamServer.StartAsync();
     }
 
@@ -213,14 +222,202 @@ public sealed class SteamIntersectEndpointsTests : IAsyncLifetime
 
         // Shows that the capture sees this request.
         Assert.Contains(logs.Lines, line => line.Contains(LookupAddress));
-        string[] secrets =
-        [
-            FakeSteamServer.ApiKey,
-            input,
-            FakeSteamData.FailureId,
-            .. FakeSteamData.People.SelectMany(person => new[] { person.SteamId, person.Name }),
-        ];
-        Assert.All(secrets, secret => Assert.DoesNotContain(logs.Lines, line => line.Contains(secret)));
+        AssertNotLogged(logs, input);
+    }
+
+    [Fact]
+    public async Task Comparing_a_group_gives_the_people_their_common_games_and_who_was_left_out()
+    {
+        using var client = CreateClient();
+
+        using var response = await CompareAsync(
+            client,
+            FakeSteamData.PrivateProfileId,
+            FakeSteamData.SharedLibraryId,
+            FakeSteamData.HiddenLibraryId,
+            FakeSteamData.UserId,
+            FakeSteamData.UnknownId,
+            FakeSteamData.FailingLibraryId,
+            "malformed");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json; charset=utf-8", response.Content.Headers.ContentType?.ToString());
+        AssertJsonEqual(
+            $$"""
+            {
+              "profiles": [
+                {{ProfileJson("12", "Aardvark", 2)}},
+                {{ProfileJson("01", "Example User", 1)}}
+              ],
+              "games": [
+                {"appId": 9000004, "name": "apple Orchard", "iconUrl": "{{IconRoot}}/9000004/apple-icon.jpg"},
+                {"appId": 9000002, "name": "Éclair Bakery", "iconUrl": null},
+                {"appId": 9000001, "name": "Zebra Quest", "iconUrl": "{{IconRoot}}/9000001/zebra-icon.jpg"},
+                {"appId": 9000003, "name": "Mango Racer", "iconUrl": "{{IconRoot}}/9000003/mango-icon.jpg"}
+              ],
+              "excluded": [
+                {"label": "Koala", "reason": "private"},
+                {"label": "Camel", "reason": "unavailable"},
+                {"label": "{{FakeSteamData.UnknownId}}", "reason": "unavailable"},
+                {"label": "Falcon", "reason": "unavailable"},
+                {"label": "malformed", "reason": "unavailable"}
+              ]
+            }
+            """,
+            await ReadAsync(response));
+    }
+
+    [Fact]
+    public async Task People_who_share_nothing_get_an_empty_list()
+    {
+        using var client = CreateClient();
+
+        using var response = await CompareAsync(client, FakeSteamData.UserId, FakeSteamData.UnsharedLibraryId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await ReadAsync(response));
+        Assert.Equal(2, body.RootElement.GetProperty("profiles").GetArrayLength());
+        Assert.Equal(0, body.RootElement.GetProperty("games").GetArrayLength());
+        Assert.Equal(0, body.RootElement.GetProperty("excluded").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Nobody_readable_names_everyone()
+    {
+        using var client = CreateClient();
+
+        using var response = await CompareAsync(client, FakeSteamData.PrivateProfileId, FakeSteamData.HiddenLibraryId);
+
+        await AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "none-readable", response);
+        await AssertExcludedAsync(
+            """[{"label": "Koala", "reason": "private"}, {"label": "Camel", "reason": "unavailable"}]""", response);
+    }
+
+    [Theory]
+    [InlineData(FakeSteamServer.ApiKey, true, FakeSteamData.FailureId)]
+    [InlineData("wrong-key", true, FakeSteamData.UnknownId)]
+    [InlineData("", true, FakeSteamData.UnknownId)]
+    [InlineData(FakeSteamServer.ApiKey, false, FakeSteamData.UnknownId)]
+    public async Task Failing_to_read_profiles_names_everyone_by_id(string apiKey, bool isSteamRunning, string otherId)
+    {
+        using var client = CreateClient(apiKey: apiKey);
+        if (!isSteamRunning)
+        {
+            await _steam.DisposeAsync();
+        }
+
+        using var response = await CompareAsync(client, FakeSteamData.UserId, otherId, "malformed");
+
+        await AssertProblemAsync(HttpStatusCode.BadGateway, "api-failure", response);
+        await AssertExcludedAsync(
+            $$"""
+            [
+              {"label": "{{FakeSteamData.UserId}}", "reason": "unavailable"},
+              {"label": "{{otherId}}", "reason": "unavailable"},
+              {"label": "malformed", "reason": "unavailable"}
+            ]
+            """,
+            response);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("""{"steamIds":null}""")]
+    [InlineData("""{"steamIds":[]}""")]
+    [InlineData("""{"steamIds":[null,""," "]}""")]
+    public async Task Comparing_nobody_is_invalid(string body)
+    {
+        using var client = CreateClient();
+
+        using var response = await PostAsync(client, body, CommonGamesAddress);
+
+        await AssertProblemAsync(HttpStatusCode.BadRequest, "invalid-input", response);
+        Assert.DoesNotContain("excluded", await ReadAsync(response));
+        Assert.Empty(_steam.RequestedPaths);
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("""{"steamIds":"1"}""")]
+    [InlineData("""{"steamIds":[1]}""")]
+    public async Task A_malformed_comparison_is_a_bad_request(string body)
+    {
+        using var client = CreateClient();
+
+        using var response = await PostAsync(client, body, CommonGamesAddress);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(_steam.RequestedPaths);
+    }
+
+    [Fact]
+    public async Task More_than_100_people_can_be_compared()
+    {
+        using var client = CreateClient();
+        string[] unknownIds = [.. Enumerable.Range(0, 120).Select(number => $"{20000000000000000 + number}")];
+
+        using var response = await CompareAsync(
+            client, [FakeSteamData.UserId, .. unknownIds, FakeSteamData.SmallLibraryId]);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await ReadAsync(response));
+        Assert.Equal(
+            [FakeSteamData.UserId, FakeSteamData.SmallLibraryId],
+            body.RootElement.GetProperty("profiles").EnumerateArray()
+                .Select(profile => profile.GetProperty("steamId").GetString()));
+        Assert.Equal(
+            unknownIds,
+            body.RootElement.GetProperty("excluded").EnumerateArray()
+                .Select(person => person.GetProperty("label").GetString()));
+        Assert.Equal(
+            [
+                "/ISteamUser/GetPlayerSummaries/v2/",
+                "/ISteamUser/GetPlayerSummaries/v2/",
+                "/IPlayerService/GetOwnedGames/v1/",
+                "/IPlayerService/GetOwnedGames/v1/",
+            ],
+            _steam.RequestedPaths);
+    }
+
+    [Fact]
+    public async Task Repeating_a_comparison_makes_no_calls_to_steam()
+    {
+        using var client = CreateClient();
+        string[] ids = [FakeSteamData.UserId, FakeSteamData.SharedLibraryId, FakeSteamData.HiddenLibraryId];
+
+        using var first = await CompareAsync(client, ids);
+        Assert.Equal(4, _steam.RequestedPaths.Count);
+        using var second = await CompareAsync(client, ids);
+
+        Assert.Equal(await ReadAsync(first), await ReadAsync(second));
+        Assert.Equal(4, _steam.RequestedPaths.Count);
+    }
+
+    [Theory]
+    [InlineData(FakeSteamData.FailingLibraryId, true, HttpStatusCode.OK)]
+    [InlineData(FakeSteamData.FailureId, true, HttpStatusCode.BadGateway)]
+    [InlineData(FakeSteamData.UnknownId, false, HttpStatusCode.BadGateway)]
+    public async Task Comparing_leaks_neither_the_key_nor_personal_data(
+        string otherId, bool isSteamRunning, HttpStatusCode status)
+    {
+        var logs = new LogCapture();
+        using var client = CreateClient(logs: logs, captureEverything: true);
+        if (!isSteamRunning)
+        {
+            await _steam.DisposeAsync();
+        }
+
+        using var response = await CompareAsync(
+            client, FakeSteamData.UserId, FakeSteamData.SharedLibraryId, FakeSteamData.PrivateProfileId, otherId);
+
+        Assert.Equal(status, response.StatusCode);
+        Assert.DoesNotContain(FakeSteamServer.ApiKey, $"{response}{await ReadAsync(response)}");
+
+        // Shows that the capture sees this request.
+        Assert.Contains(logs.Lines, line => line.Contains(CommonGamesAddress));
+        AssertNotLogged(logs, otherId);
     }
 
     [Theory]
@@ -234,7 +431,7 @@ public sealed class SteamIntersectEndpointsTests : IAsyncLifetime
         using var response = await client.GetAsync(
             $"/steam-intersect/results?ids={FakeSteamData.UserId}", TestContext.Current.CancellationToken);
 
-        Assert.Equal("not-found page", await ReadAsync(response));
+        Assert.Equal("results page", await ReadAsync(response));
         // At Trace the id does appear, which shows that the capture would catch it.
         Assert.Equal(captureEverything, logs.Lines.Any(line => line.Contains(FakeSteamData.UserId)));
     }
@@ -303,10 +500,15 @@ public sealed class SteamIntersectEndpointsTests : IAsyncLifetime
     private static Task<HttpResponseMessage> LookupAsync(HttpClient client, string input) =>
         client.PostAsJsonAsync(LookupAddress, new { input }, TestContext.Current.CancellationToken);
 
-    /// <summary>Posts a raw JSON body, which can be empty, to the lookup.</summary>
-    private static Task<HttpResponseMessage> PostAsync(HttpClient client, string body) =>
+    /// <summary>Compares the libraries of a group.</summary>
+    private static Task<HttpResponseMessage> CompareAsync(HttpClient client, params string[] steamIds) =>
+        client.PostAsJsonAsync(CommonGamesAddress, new { steamIds }, TestContext.Current.CancellationToken);
+
+    /// <summary>Posts a raw JSON body, which can be empty, to the lookup or another address.</summary>
+    private static Task<HttpResponseMessage> PostAsync(
+        HttpClient client, string body, string address = LookupAddress) =>
         client.PostAsync(
-            LookupAddress,
+            address,
             new StringContent(body, Encoding.UTF8, "application/json"),
             TestContext.Current.CancellationToken);
 
@@ -322,6 +524,23 @@ public sealed class SteamIntersectEndpointsTests : IAsyncLifetime
         using var problem = JsonDocument.Parse(await ReadAsync(response));
         Assert.Equal(code, problem.RootElement.GetProperty("code").GetString());
         Assert.Equal((int)status, problem.RootElement.GetProperty("status").GetInt32());
+    }
+
+    /// <summary>Checks who a failed comparison says was left out.</summary>
+    private static async Task AssertExcludedAsync(string expected, HttpResponseMessage response) =>
+        AssertJsonEqual(expected, JsonNode.Parse(await ReadAsync(response))!["excluded"]!.ToJsonString());
+
+    /// <summary>Checks that neither the key, the given input nor any made-up person was logged.</summary>
+    private static void AssertNotLogged(LogCapture logs, string input)
+    {
+        string[] secrets =
+        [
+            FakeSteamServer.ApiKey,
+            input,
+            FakeSteamData.FailureId,
+            .. FakeSteamData.People.SelectMany(person => new[] { person.SteamId, person.Name }),
+        ];
+        Assert.All(secrets, secret => Assert.DoesNotContain(logs.Lines, line => line.Contains(secret)));
     }
 
     /// <summary>Compares JSON text, ignoring only whitespace and how characters are escaped.</summary>
@@ -373,6 +592,10 @@ public sealed class SteamIntersectEndpointsTests : IAsyncLifetime
         /// <inheritdoc />
         public Task<SteamResult<IReadOnlyList<SteamProfile>>> GetProfilesAsync(
             IReadOnlyList<string> steamIds, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<SteamResult<IReadOnlyList<SteamGame>?>> GetOwnedGamesAsync(
+            string steamId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     /// <summary>Keeps every log line, scope and exception as text.</summary>
