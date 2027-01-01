@@ -1,59 +1,92 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) and other coding agents when working with code in this repository.
 
-@AGENTS.md
+Arsenal is a website that hosts multiple tools, currently one: Steam Intersect. The backend is ASP.NET Core on .NET 10 and the frontend is React 19 with strict TypeScript. ASP.NET Core serves the built frontend, so they deploy as one app.
+
+Read `artifacts/standards.md` for the coding rules.
 
 ## Commands
 
-- `npm run dev` — start the dev server (http://localhost:3000)
-- `npm run build` — production build
-- `npm run start` — run the production build
-- `npm run lint` — lint with ESLint (flat config, `eslint.config.mjs`)
-- `npm test` — run the vitest suite once (`vitest run`)
-- `npx vitest run <path>` — run a single test file
-- `npx tsc --noEmit` — typecheck
+From the repository root:
 
-Requires `STEAM_API_KEY` in `.env.local` for the Steam Intersect tool to work locally (see `src/app/_lib/steam/server.ts`).
+- `dotnet run --project backend/src/Arsenal.Api` — run the app on http://localhost:5080; its pages need a frontend build first
+- `dotnet test backend/Arsenal.slnx` — run all backend tests
+- `dotnet test backend/tests/Arsenal.UnitTests --filter "FullyQualifiedName~CommonGamesTests"` — run one test class
+
+From `frontend/`:
+
+- `npm ci` — install packages
+- `npm run dev` — Vite dev server on http://localhost:5173; passes `/api` on to the app, which must also be running
+- `npm run build` — build into the API project's `wwwroot`, which is gitignored and never edited by hand
+- `npm run lint` and `npm run typecheck`
+- `npm run test:e2e` — browser tests; needs Chromium from `npx playwright install chromium`
+- `npm run test:e2e -- e2e/home.spec.ts` — run a single test file
+
+Real Steam lookups need `STEAM_API_KEY`, from .NET user secrets or an environment variable (see `README.md`). Never commit it. The tests use a fake Steam and need no key.
 
 ## Architecture
 
-Next.js App Router, TypeScript, Tailwind CSS v4 (`@tailwindcss/postcss`, no `tailwind.config`). All app code lives under `src/`; path alias `@/*` resolves to the project root.
+### Backend (`backend/`)
 
-This is a multi-tool site (see `artifacts/standards.md` for the full rules), currently hosting one tool, Steam Intersect. Key rules from that doc that shape how code is organized:
+Clean Architecture, one project per layer under `backend/src/`. Dependencies point inward only.
 
-- **Tools are independent**: each tool lives under `src/app/<tool>/` and must not reference another tool. Code shared across tools goes in `src/app/_lib/` or `src/app/_components/` (App Router private folders — the underscore prefix excludes them from routing).
-- **Tool-local logic and components** live in the tool's own `_lib/` and `_components/` private folders, e.g. `src/app/steam-intersect/_lib/`, `src/app/steam-intersect/_components/`.
-- **`"use server"` / `"use client"` never share a file**: Server Functions live in a dedicated file (e.g. `src/app/steam-intersect/_lib/actions.ts`) and are imported into client components, rather than mixing directives in one file.
-- **Shared infrastructure goes through an interface** so implementations can change later — e.g. `Cache` (`src/app/_lib/cache.ts`, currently `InMemoryCache`) is what `SteamApiClient` depends on, not a concrete store.
-- **Zustand for client state**, one store per tool, colocated with it (e.g. `src/app/steam-intersect/store.ts`), combining state and actions in a single `create()` call.
-- **JSDoc on every function and every type/interface/class member.**
+- `Arsenal.Domain` — plain types and rules, such as `SteamIdentity` and `OfflineDuration`. Depends on nothing.
+- `Arsenal.Application` — the use cases, and the interfaces they need from outside, such as `ISteamClient`. Expected failures are returned as typed results, not thrown.
+- `Arsenal.Infrastructure` — implements those interfaces: the Steam client, its settings and the cache. Registered in `backend/src/Arsenal.Infrastructure/DependencyInjection.cs`.
+- `Arsenal.Api` — minimal API endpoints in `backend/src/Arsenal.Api/Endpoints/`, page serving in `backend/src/Arsenal.Api/Pages/`, and `backend/src/Arsenal.Api/Program.cs`, which wires everything together.
 
-There is also a legacy Pages Router route, `src/pages/api/test.ts`, coexisting with the App Router — a connectivity-check endpoint for external apps, not part of any tool.
+`GET /api/test` is a connectivity check for external apps, not part of any tool. Keep its response as it is.
 
-### Steam Intersect tool (`src/app/steam-intersect/`, `src/app/_lib/steam/`)
+### Frontend (`frontend/`)
 
-Layering, from the API outward:
+Vite, React Router, Zustand and Tailwind CSS v4 (no config file; the design tokens are in `frontend/src/index.css`).
 
-- `src/app/_lib/steam/client.ts` — `SteamApiClient`: thin wrapper over the Steam Web API (`ResolveVanityURL`, `GetFriendList`, `GetPlayerSummaries`, `GetOwnedGames`). All responses cached for 5 min via the injected `Cache`; failures normalize to `SteamApiError` with a machine-readable `SteamErrorCode`.
-- `src/app/_lib/steam/server.ts` — `getSteamClient()`, a `server-only` lazy singleton holding the API key and cache, shared across requests.
-- `src/app/_lib/steam/identity.ts` — parses user input (vanity name, SteamID64, or profile URL) into a typed identity.
-- `src/app/steam-intersect/_lib/lookupProfiles.ts` / `getCommonGames.ts` — tool-specific orchestration over `SteamApiClient`, returning discriminated-union results (`{ ok: true, ... } | { ok: false, error }`) rather than throwing, so callers/UI branch on `error` codes.
-- `src/app/steam-intersect/_lib/actions.ts` — the `"use server"` boundary; thin pass-throughs to the above that client components call directly (React Server Functions, not a REST API).
-- `src/app/steam-intersect/store.ts` — Zustand store driving the selection step (identity input, resolved profiles, selection set, filter).
-- `src/app/steam-intersect/_components/` and `results/` — client components consuming the store and calling the Server Functions.
+- `frontend/src/pages.ts` — the address, title and description of every page. The build writes one HTML file per entry, and the server answers only those addresses; anything else gets the 404 page.
+- `frontend/src/routes.tsx` — the component shown at each address. Every address needs an entry in both files.
+- `frontend/src/home/` — the home page with the tool menu.
+- `frontend/src/shared/` — code used by more than one tool or page.
+- `frontend/src/steam-intersect/` — the Steam Intersect tool.
 
-When adding a new tool, mirror this shape: `src/app/<tool>/_lib/` for pure logic (unit-tested), `src/app/<tool>/_components/` for components, `src/app/<tool>/store.ts` for state, and put anything reusable across tools in `src/app/_lib/` or `src/app/_components/`.
+Don't make requests to the API inside React's async `startTransition`: it freezes React Router navigation until they finish. Use plain pending state.
+
+### Steam Intersect
+
+From Steam outward to the browser:
+
+- `backend/src/Arsenal.Infrastructure/Steam/SteamApiClient.cs` — calls the Steam Web API (`ResolveVanityURL`, `GetFriendList`, `GetPlayerSummaries`, `GetOwnedGames`). Answers are cached for 5 minutes through `ICache`, except friend lists and failures.
+- `backend/src/Arsenal.Domain/Steam/SteamIdentity.cs` — reads user input (vanity name, SteamID64 or profile URL) as a typed identity.
+- `backend/src/Arsenal.Application/SteamIntersect/ProfileLookup.cs` and `CommonGames.cs` beside it — the tool's two use cases.
+- `backend/src/Arsenal.Api/Endpoints/SteamIntersectEndpoints.cs` — `POST /api/steam-intersect/lookup` and `POST /api/steam-intersect/common-games`. Failures are ProblemDetails with a machine-readable `code`.
+- `frontend/src/steam-intersect/api.ts` — calls those endpoints. Never throws: failures come back as results.
+- `frontend/src/steam-intersect/store.ts` — the tool's Zustand store, for both the selection and results steps.
+- `frontend/src/steam-intersect/SelectionPage.tsx` and `ResultsPage.tsx` beside it — the tool's two pages.
+
+Steam identities are personal data. Keep them in request bodies, out of API addresses, and never log them. The API key must never reach the browser or the logs. This is why `Microsoft.AspNetCore` logs at Warning and the Steam HTTP client has no loggers.
+
+### Adding a tool
+
+1. Backend: put domain rules in `Arsenal.Domain`, use cases in their own folder in `Arsenal.Application`, outside calls in `Arsenal.Infrastructure`, and endpoints under `/api/<tool>/` in their own file, mapped in `Program.cs`.
+2. Frontend: create `frontend/src/<tool>/` with its pages, `api.ts` and `store.ts`.
+3. Add its pages to `frontend/src/pages.ts` and `frontend/src/routes.tsx`, and a card to the list in `frontend/src/home/HomePage.tsx`.
+4. Add unit, endpoint and browser tests.
+
+Tools never reference each other. Move code that two tools need to a shared place (see `artifacts/standards.md`).
 
 ## Testing
 
-- Vitest only; tests live in dot-named sibling directories mirroring the source tree, not colocated — e.g. `src/app.tests/steam-intersect/_lib/getCommonGames.test.ts` tests `src/app/steam-intersect/_lib/getCommonGames.ts`. `vitest.config.ts` includes `src/**/*.tests/**/*.test.ts`.
-- Per `artifacts/standards.md`, only backend/logic code is unit tested (`_lib/`); UI is verified via build/lint/manual checking, not component tests.
+- `backend/tests/Arsenal.UnitTests/` — xUnit tests of the domain, use cases, cache and Steam client, with stand-ins for what they call.
+- `backend/tests/Arsenal.Api.Tests/` — tests of the endpoints and page serving, against the fake Steam.
+- `backend/tests/Arsenal.FakeSteam/` — a fake Steam Web API with made-up people and games, also used by the browser tests.
+- `frontend/e2e/` — Playwright tests in Chromium, against the real app and the fake Steam. They build the frontend and start both servers themselves, on ports 5198 and 5199. There are no frontend unit tests.
+
+Use made-up identities only, never a real Steam ID, vanity name or key.
+
+## Deployment
+
+`.github/workflows/main_arsenal.yml` runs on a push to main. It runs all checks, then updates the Azure setup (`IaC/main.bicep`), then deploys. Nothing in Azure changes unless every check passes.
 
 ## Planning artifacts
 
-`artifacts/stories/` holds planning stories (status, dependencies, acceptance criteria) — check a story's `Status` field before assuming a feature is or isn't built, but don't fully trust it either; verify against the actual code, since stories can go stale after implementation.
-
-## Important: non-standard Next.js version
-
-`package.json` pins `next@16.2.10`, a version ahead of this model's training data — APIs and conventions may differ from what you expect. Before writing Next.js code, check the bundled docs in `node_modules/next/dist/docs/` (organized into `01-app`, `02-pages`, `03-architecture`, `04-community`) rather than relying on prior knowledge, and heed any deprecation notices found there.
+- `artifacts/lite-workflow/` — briefs, tasks and plans for current work. Check a task's **Status** before assuming something is or isn't built, and verify it against the code.
+- `artifacts/stories/` — stories for the first version of the site, before it was rebuilt in C# and React. Kept as history: their paths and technical details no longer apply.

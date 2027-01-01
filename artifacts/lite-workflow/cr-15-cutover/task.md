@@ -1,5 +1,5 @@
 # cr-15 - Cutover
-* **Status**: Not started
+* **Status**: Review required
 * **Description**: The new app replaces the Next.js app in the repo, the pipeline and the documentation.
 * **Dependencies**: cr-10
 

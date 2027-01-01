@@ -1,13 +1,13 @@
 {
   "info": {
     "name": "Arsenal API",
-    "description": "Pages Router API route for external apps (src/pages/api/test.ts).",
+    "description": "Arsenal's API (backend/src/Arsenal.Api/Endpoints/): a connectivity check for external apps, and the endpoints of the Steam Intersect tool. The example identities are made up; they work when the app runs against the fake Steam, as described in README.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:3000",
+      "value": "http://localhost:5080",
       "description": "Arsenal app base URL"
     }
   ],
@@ -22,6 +22,60 @@
           "path": ["api", "test"]
         },
         "description": "Returns a static confirmation message and current timestamp. Used to verify external apps can reach the API."
+      }
+    },
+    {
+      "name": "Steam Intersect - Lookup",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"input\": \"example-user\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/steam-intersect/lookup",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "steam-intersect", "lookup"]
+        },
+        "description": "Finds a person by vanity name, SteamID64 or profile URL and lists their friends. Failures are ProblemDetails with a code: invalid-input (400), private-list (403), not-found (404) or api-failure (502)."
+      }
+    },
+    {
+      "name": "Steam Intersect - Common games",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"steamIds\": [\"10000000000000001\", \"10000000000000012\"]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/steam-intersect/common-games",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "steam-intersect", "common-games"]
+        },
+        "description": "Finds the games everyone in a group owns, and lists who was left out. Failures are ProblemDetails with a code: invalid-input (400), none-readable (422) or api-failure (502)."
       }
     }
   ]

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Steam Web API",
-    "description": "Steam Web API requests used by the Steam Intersect tool (src/lib/shared/steam/client.ts): resolving a vanity URL, reading a friend list, reading player summaries, and reading owned games.",
+    "description": "Steam Web API requests used by the Steam Intersect tool (backend/src/Arsenal.Infrastructure/Steam/SteamApiClient.cs): resolving a vanity URL, reading a friend list, reading player summaries, and reading owned games.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -12,17 +12,17 @@
     {
       "key": "apiKey",
       "value": "",
-      "description": "Steam Web API key (STEAM_API_KEY in .env.local)"
+      "description": "Steam Web API key (STEAM_API_KEY). Fill it in only in your own copy and never commit it"
     },
     {
       "key": "steamId",
-      "value": "",
-      "description": "A SteamID64, e.g. one resolved from ResolveVanityURL"
+      "value": "10000000000000001",
+      "description": "A SteamID64, e.g. one resolved from ResolveVanityURL. The value here is made up."
     },
     {
       "key": "vanityUrl",
-      "value": "",
-      "description": "Custom profile name, e.g. the 'gabelogannewell' in steamcommunity.com/id/gabelogannewell"
+      "value": "example-user",
+      "description": "Custom profile name, e.g. the 'example-user' in steamcommunity.com/id/example-user. The value here is made up."
     }
   ],
   "item": [

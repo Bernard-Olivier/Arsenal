@@ -2,7 +2,7 @@
 // Deploy with:
 //   az deployment group create \
 //     --resource-group <rg-name> \
-//     --template-file infra/main.bicep \
+//     --template-file IaC/main.bicep \
 //     --parameters steamApiKey=$STEAM_API_KEY
 
 @description('Azure region for all resources.')
@@ -42,7 +42,9 @@ resource webApp 'Microsoft.Web/sites@2023-12-01' = {
   properties: {
     serverFarmId: appServicePlan.id
     siteConfig: {
-      linuxFxVersion: 'NODE|22-lts'
+      linuxFxVersion: 'DOTNETCORE|10.0'
+      // Set explicitly so it replaces any startup command left on the Web App.
+      appCommandLine: 'dotnet Arsenal.Api.dll'
       appSettings: [
         {
           name: 'STEAM_API_KEY'

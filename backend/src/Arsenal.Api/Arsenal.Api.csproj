@@ -3,6 +3,8 @@
   <PropertyGroup>
     <!-- Names the local store for STEAM_API_KEY; holds no secret itself. -->
     <UserSecretsId>arsenal-api</UserSecretsId>
+    <!-- Pages are compressed when served. Compressed copies in wwwroot would answer at their own addresses, such as /index.html.gz. -->
+    <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
 
   <ItemGroup>

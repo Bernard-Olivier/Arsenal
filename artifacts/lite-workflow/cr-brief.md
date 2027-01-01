@@ -60,8 +60,24 @@
 * Update stays enabled after a failure, so "Try again" works. Today it stays disabled until someone is toggled. Deliberate small improvement. (cr-10)
 * If Arsenal can't be reached on Update, the failure message shows with 0 games and the excluded line stays as it was. Today the page crashes. (cr-10)
 * The browser keeps the last opened group in memory, so browser Back and Forward return to it at the same scroll position with no new request, as today. Earlier groups are looked up again. (cr-10)
+* The pipeline runs `build`, then `infra`, then `deploy`, each with only the permissions and secrets it needs. GitHub actions move to current major versions. (cr-15)
+* The Bicep sets the startup command to `dotnet Arsenal.Api.dll`, replacing any leftover Node command. (cr-15)
+* A short outage at cutover is accepted: avoiding it needs deployment slots, which the F1 plan doesn't have. (cr-15)
+* Publish-time compression is off, because it makes addresses such as `/index.html.gz` return 200. Pages are still compressed when served. (cr-15)
+* `CLAUDE.md` holds the full guidance and `AGENTS.md` becomes a short pointer to it. (cr-15)
+* Pages are drawn in the browser, so the served HTML holds only the title and description. Visitors without JavaScript, and crawlers that don't run it, see a blank page. This follows from the agreed Vite approach. (all tasks)
+* The pipeline runs one deployment at a time, so an older version can't overwrite a newer one. (cr-15)
 
 ## For the user
 * Live check with a real `STEAM_API_KEY`: none is available in the build environment.
 * Decide whether git history should be cleaned of the real Steam ID and vanity name: removing the files in cr-15 doesn't remove them from history. (cr-15)
 * Consider a limit on ids per request, or rate limiting: as today, one large request can trigger many Steam calls on your API key. Out of scope here. (cr-10)
+* Before merging (cr-15):
+  * Check that `az webapp list-runtimes --os linux` lists .NET 10. `DOTNETCORE|10.0` follows the documented pattern but couldn't be confirmed here.
+  * Note the current Startup Command in the Azure portal, in case of a rollback.
+  * Confirm that the GitHub secrets are still valid.
+  * Merge at a quiet time. The site is down between the infrastructure and package steps; the length hasn't been measured.
+* If the package step fails: use "Re-run failed jobs". To roll back, revert the merge and restore the old startup command. (cr-15)
+* After deploying: check the home page, a shared link, `/api/test` and a real lookup. (cr-15)
+* In local checkouts: delete leftover `.next`, `node_modules` and `next-env.d.ts`, move the key from `.env.local` to user secrets, then delete that file. (cr-15)
+* Decide whether Azure should force HTTPS. It doesn't today, so Steam identities could travel unencrypted over `http://`, but forcing it could break external apps calling `/api/test` over HTTP. (cr-15)

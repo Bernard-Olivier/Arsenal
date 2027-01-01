@@ -1,7 +1,8 @@
+# Checks the app, then deploys it to Azure. Nothing in Azure changes unless every check passes.
 # Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
 # More GitHub Actions for Azure: https://github.com/Azure/actions
 
-name: Build and deploy Node.js app to Azure Web App - Arsenal
+name: Build and deploy ASP.NET Core app to Azure Web App - Arsenal
 
 on:
   push:
@@ -9,18 +10,131 @@ on:
       - main
   workflow_dispatch:
 
+# Each job is granted only what it needs.
+permissions: {}
+
+# One run at a time, so an older version can't be deployed over a newer one.
+concurrency:
+  group: deploy-arsenal
+  cancel-in-progress: false
+
 jobs:
-  infra:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write #This is required for OIDC login to Azure
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+
+      - name: Run backend tests
+        run: dotnet test backend/Arsenal.slnx
+
+      - name: Install frontend packages
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Typecheck frontend
+        working-directory: frontend
+        run: npm run typecheck
+
+      # Writes the pages into the API project's wwwroot, so it must run before the publish.
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Publish
+        run: dotnet publish backend/src/Arsenal.Api -c Release -o "$RUNNER_TEMP/publish"
+
+      - name: Check the package
+        shell: bash
+        run: |
+          package="$RUNNER_TEMP/publish"
+
+          # Every page in the frontend's page list, plus the not-found page.
+          pages=$(node --input-type=module -e '
+            const { pages } = await import(`${process.cwd()}/frontend/src/pages.ts`);
+            for (const { path } of pages) console.log(path === "/" ? "index.html" : `${path.slice(1)}.html`);
+          ')
+          for page in $pages 404.html; do
+            if [ ! -s "$package/wwwroot/$page" ]; then
+              echo "::error::wwwroot/$page is missing from the package"
+              exit 1
+            fi
+          done
+
+          unwanted=$(find "$package" \( -iname '*FakeSteam*' -o -name '.env*' -o -name '*.gz' -o -name '*.br' \))
+          if [ -n "$unwanted" ]; then
+            echo "::error::The package holds files that must not be deployed:" $unwanted
+            exit 1
+          fi
+
+          # Start it the way Azure does, without a Steam API key.
+          cd "$package"
+          ASPNETCORE_URLS=http://127.0.0.1:5197 dotnet Arsenal.Api.dll &
+          app=$!
+          trap 'kill "$app"' EXIT
+          for path in / /api/test; do
+            curl --fail --silent --show-error --output /dev/null \
+              --retry 30 --retry-delay 1 --retry-connrefused "http://127.0.0.1:5197$path"
+          done
+
+          # Without its script and styles, every page would be blank.
+          assets=$(curl --fail --silent --show-error http://127.0.0.1:5197/ | grep -oE '/assets/[^"]+' || true)
+          for extension in js css; do
+            if ! grep -q "\.$extension\$" <<< "$assets"; then
+              echo "::error::The home page names no .$extension file in /assets"
+              exit 1
+            fi
+          done
+          for asset in $assets; do
+            if ! curl --fail --silent --show-error --output /dev/null "http://127.0.0.1:5197$asset"; then
+              echo "::error::$asset is missing from the package"
+              exit 1
+            fi
+          done
+
+      - name: Upload the package for the deploy job
+        uses: actions/upload-artifact@v7
+        with:
+          name: arsenal
+          path: ${{ runner.temp }}/publish
+          if-no-files-found: error
+
+  infra:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: read
+      id-token: write # Required for OIDC login to Azure
+
+    steps:
+      - uses: actions/checkout@v7
 
       - name: Log in to Azure
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -34,54 +148,22 @@ jobs:
           template: IaC/main.bicep
           parameters: steamApiKey=${{ secrets.STEAM_API_KEY }}
 
-  build:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js version
-        uses: actions/setup-node@v3
-        with:
-          node-version: '22.x'
-
-      - name: npm install, build, and test
-        run: |
-          npm install
-          npm run build --if-present
-          npm run test --if-present
-
-      - name: Assemble standalone deployment package
-        run: |
-          cp -r public .next/standalone/public
-          cp -r .next/static .next/standalone/.next/static
-          rm -rf .next/standalone/artifacts
-          find .next/standalone -iname "*.md" -delete
-
-      - name: Upload artifact for deployment job
-        uses: actions/upload-artifact@v4
-        with:
-          name: node-app
-          path: .next/standalone
-          include-hidden-files: true
-
+  # Runs last, because the package only starts once the Web App is set to .NET.
   deploy:
     runs-on: ubuntu-latest
-    needs: [infra, build]
-    
+    needs: infra
+
     steps:
-      - name: Download artifact from build job
-        uses: actions/download-artifact@v4
+      - name: Download the package
+        uses: actions/download-artifact@v8
         with:
-          name: node-app
-      
-      - name: 'Deploy to Azure Web App'
-        id: deploy-to-webapp
+          name: arsenal
+          path: package
+
+      - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3
         with:
           app-name: 'Arsenal'
           slot-name: 'Production'
-          package: .
+          package: package
           publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_8C87D2D2797B4B1283728FC6C4B21885 }}
