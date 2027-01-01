@@ -1,5 +1,5 @@
 # cr-05 - Friend lookup
-* **Status**: Not started
+* **Status**: Review required
 * **Description**: A user looks up a Steam profile, sees their friends, and filters and selects who to compare.
 * **Dependencies**: cr-00
 
@@ -36,3 +36,4 @@ Steam Intersect helps friends find games they all own. This task covers its firs
 2. Friend lists are not cached today on purpose, so newly added friends appear on the next lookup.
 3. Steam receives the API key in the request address, so default request logging could expose it.
 4. A failed lookup clears the list, and a new lookup clears the filter, as today.
+5. With no API key, clearly invalid input still shows the invalid-input message, because it needs no call to Steam; any valid input shows the Steam unreachable message.

@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Arsenal.Api/Arsenal.Api.csproj" />
+    <ProjectReference Include="../Arsenal.FakeSteam/Arsenal.FakeSteam.csproj" />
   </ItemGroup>
 
 </Project>

@@ -45,6 +45,15 @@
 * The Geist fonts are dropped: today's site loads them but never displays them. (cr-00)
 * Pages and static assets are compressed (Brotli or gzip), as Next.js does today; `/api` responses are not. (cr-00)
 * API addresses ignore upper and lower case, unlike today. Accepted as harmless. (cr-00)
+* Lookup is `POST /api/steam-intersect/lookup` with the identity in the body, so Steam identities stay out of addresses and logs. Failures return ProblemDetails with a `code` and a matching HTTP status. (cr-05)
+* `Microsoft.AspNetCore` logs at Warning, so opening a shared `?ids=` link doesn't write Steam IDs to the logs. Per-request log lines are lost. (cr-05)
+* With no API key, clearly invalid input still shows the invalid-input message; anything else shows Steam unreachable. (cr-05)
+* Expired cache entries are deleted on each write, so personal data isn't kept indefinitely. (cr-05)
+* `STEAM_API_BASE_URL` can override the Steam address for tests, and only accepts loopback addresses so the key can't be sent elsewhere. (cr-05)
+* The existing tests and Postman collection contain what appears to be a real person's Steam ID and vanity name. New tests use made-up identities; cr-15 removes the old ones. (cr-05, cr-15)
+* A late reply from an earlier lookup is ignored, so it can't replace a newer list. Today's app lets it. Deliberate small improvement. (cr-05)
+* Requests to Arsenal must not run inside React's async `startTransition`: it freezes React Router navigation until they finish. Use plain pending state. (cr-05, cr-10)
 
 ## For the user
 * Live check with a real `STEAM_API_KEY`: none is available in the build environment.
+* Decide whether git history should be cleaned of the real Steam ID and vanity name: removing the files in cr-15 doesn't remove them from history. (cr-15)

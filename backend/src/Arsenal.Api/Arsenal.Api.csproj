@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <PropertyGroup>
+    <!-- Names the local store for STEAM_API_KEY; holds no secret itself. -->
+    <UserSecretsId>arsenal-api</UserSecretsId>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="../Arsenal.Application/Arsenal.Application.csproj" />
     <ProjectReference Include="../Arsenal.Infrastructure/Arsenal.Infrastructure.csproj" />

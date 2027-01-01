@@ -26,3 +26,4 @@ By this point the new app matches the old one, so the old one can go. Arsenal is
 ## Notes
 1. Today the infrastructure step runs in parallel with the build, so a failed test run could switch the live Web App to .NET while it still holds the old package.
 2. The usage comment in the Azure setup file points to `infra/main.bicep`, but the file is in `IaC/`.
+3. `postman/Steam Web API.postman_collection.json` and the old tests under `src/app.tests/` contain what appears to be a real Steam ID and vanity name. Replace them in the Postman collection with made-up values, and make sure neither remains anywhere in the repo.

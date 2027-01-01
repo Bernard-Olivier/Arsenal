@@ -35,3 +35,4 @@ This is the second step of Steam Intersect: comparing the game libraries of the 
 ## Notes
 1. The "you" badge goes to the first readable profile in the link, as today.
 2. Opening a link with different ids resets the group and its games.
+3. Today the games list is sorted on the server with JavaScript's `localeCompare`. The new list should match that order. Sorting in the browser is suggested, as the friend list does; settle it in this task's plan.

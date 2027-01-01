@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 import HomePage from "./home/HomePage";
 import NotFoundPage from "./shared/NotFoundPage";
 import RootLayout from "./shared/RootLayout";
+import SelectionPage from "./steam-intersect/SelectionPage";
 import SteamIntersectLayout from "./steam-intersect/SteamIntersectLayout";
 
 /**
@@ -13,7 +14,12 @@ export const routes: RouteObject[] = [
     element: <RootLayout />,
     children: [
       { path: "/", element: <HomePage /> },
-      { path: "/steam-intersect", caseSensitive: true, element: <SteamIntersectLayout /> },
+      {
+        path: "/steam-intersect",
+        caseSensitive: true,
+        element: <SteamIntersectLayout />,
+        children: [{ index: true, element: <SelectionPage /> }],
+      },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

@@ -2,6 +2,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 /** Address of the app under test. The port is only used by these tests. */
 const APP_URL = "http://localhost:5199";
+/** Port of the fake Steam, which is only used by these tests. */
+const FAKE_STEAM_PORT = 5198;
+/** Address of the fake Steam. */
+const FAKE_STEAM_URL = `http://127.0.0.1:${FAKE_STEAM_PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -13,8 +17,15 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  // A list, so more servers can be added next to the app.
+  // Started in this order, each once the one before it is ready, so their builds don't overlap.
   webServer: [
+    {
+      name: "fake-steam",
+      command: `dotnet run --project ../backend/tests/Arsenal.FakeSteam -- ${FAKE_STEAM_PORT}`,
+      url: FAKE_STEAM_URL,
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
     {
       name: "app",
       command:
@@ -23,6 +34,9 @@ export default defineConfig({
       env: {
         ASPNETCORE_ENVIRONMENT: "Production",
         ASPNETCORE_URLS: APP_URL,
+        // The made-up key the fake Steam expects.
+        STEAM_API_KEY: "fake-steam-key",
+        STEAM_API_BASE_URL: FAKE_STEAM_URL,
       },
       // Always test a fresh build, never a server left running from earlier.
       reuseExistingServer: false,

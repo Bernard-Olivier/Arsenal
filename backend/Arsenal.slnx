@@ -7,5 +7,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Arsenal.Api.Tests/Arsenal.Api.Tests.csproj" />
+    <Project Path="tests/Arsenal.FakeSteam/Arsenal.FakeSteam.csproj" />
+    <Project Path="tests/Arsenal.UnitTests/Arsenal.UnitTests.csproj" />
   </Folder>
 </Solution>
