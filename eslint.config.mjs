@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The C# and React rewrite has its own lint setup.
+    "backend/**",
+    "frontend/**",
   ]),
 ]);
 

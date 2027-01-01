@@ -1,5 +1,5 @@
 # cr-00 - App shell
-* **Status**: Not started
+* **Status**: Review required
 * **Description**: The new app runs as a single site showing the home page and answers the connectivity check, with browser tests in place.
 * **Dependencies**: None
 

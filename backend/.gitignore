@@ -1,0 +1,13 @@
+# build output
+bin/
+obj/
+
+# test results
+TestResults/
+
+# frontend build, written by `npm run build` in frontend/
+/src/Arsenal.Api/wwwroot/
+
+# IDE
+.vs/
+*.user

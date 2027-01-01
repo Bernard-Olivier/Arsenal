@@ -39,6 +39,12 @@
 * Unknown pages show "404 | This page could not be found." with status 404. (cr-00)
 * Each page's title and description stay in the served HTML, so link previews keep working. (cr-00, cr-05, cr-10)
 * The pipeline still runs on main only, and the infrastructure step now waits for all checks. (cr-15)
+* The frontend build writes one HTML file per page from a single page list, straight into the API project's gitignored `wwwroot`; ASP.NET Core serves the matching file. (cr-00)
+* All four Clean Architecture projects are created up front; Domain, Application and Infrastructure stay empty until cr-05. (cr-00)
+* Addresses with a trailing slash keep redirecting (308) to the address without it. (cr-00)
+* The Geist fonts are dropped: today's site loads them but never displays them. (cr-00)
+* Pages and static assets are compressed (Brotli or gzip), as Next.js does today; `/api` responses are not. (cr-00)
+* API addresses ignore upper and lower case, unlike today. Accepted as harmless. (cr-00)
 
 ## For the user
 * Live check with a real `STEAM_API_KEY`: none is available in the build environment.

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Arsenal.Api/Arsenal.Api.csproj" />
+    <Project Path="src/Arsenal.Application/Arsenal.Application.csproj" />
+    <Project Path="src/Arsenal.Domain/Arsenal.Domain.csproj" />
+    <Project Path="src/Arsenal.Infrastructure/Arsenal.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Arsenal.Api.Tests/Arsenal.Api.Tests.csproj" />
+  </Folder>
+</Solution>
